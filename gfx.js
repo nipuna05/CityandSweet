@@ -394,6 +394,7 @@ function drawShopBackdrop(c, T, tm) {
   // furniture: cake showcase, jukebox, umbrella stand, and this season's decoration
   gShowcase(c, 619, 206, tm); gJukebox(c, 26, 207, tm, typeof isOpen === 'function' && isOpen()); gUmbrellaStand(c, 25, 272);
   { const sp = seasonNow(); if (sp === 'xmas') gXmasTree(c, 66, 240, tm); else if (sp === 'halloween') { gPumpkin(c, 62, 246, tm, 1.15); gPumpkin(c, 84, 254, tm + 1, 0.8); } else if (sp === 'spring') gCherryTree(c, 66, 238, tm); }
+  for (let i = 0; i < Math.min(T.owned == null ? T.tables : T.owned, 12); i++) gRug(c, 130 + (i % 4) * 125, [168, 344, 256][Math.floor(i / 4)] + 8, i, lv);
   if (T.city) drawCityDecor(c, T.city, tm);
   // entrance runner carpet + sandwich-board sign
   gR(c, 58, 304, 330, 18, '#e8567a22'); gR(c, 58, 306, 330, 14, '#e8567a88'); gR(c, 58, 306, 330, 2, '#ffd43b'); gR(c, 58, 318, 330, 2, '#ffd43b');
@@ -646,6 +647,26 @@ function drawCityDecor(c, city, tm) {
     else if (city === 'berry') { gShellGarland(c, 140, 560, 132, tm); gSurfRack(c, 520, 326); gBeachUmbrella(c, 572, 334, tm); gSandBucket(c, 540, 276); gLifebuoyPost(c, 66, 262); }
   else if (city === 'ny') { gTaxiSign(c, 470, 136, tm); gHydrant(c, 508, 336); gPretzelCart(c, 556, 330, tm); gPosterEasel(c, 66, 262); }
   else if (city === 'paris') { gFlagGarland(c, 140, 560, 132, tm); gEiffel(c, 552, 340); gFlowerStand(c, 592, 332, tm); gBaguettes(c, 540, 276); }
+}
+/* table rugs + street furniture */
+const RUG_COLS = [['#f3c9d5', '#e8a0b8'], ['#cfe7d3', '#9fcfae'], ['#cde3f5', '#9bc4e8'], ['#f6e3b4', '#e8c97a']];
+function gRug(c, x, y, i, lv) {
+  const [a, b] = RUG_COLS[i % 4]; gE(c, x, y, 66, 41, a, '#0001', 1); gE(c, x, y, 58, 34, b + '66'); c.strokeStyle = '#ffffffaa'; c.lineWidth = 1.2; c.setLineDash([3, 3]); c.beginPath(); c.ellipse(x, y, 61, 37, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+  if (lv >= 3) { c.strokeStyle = '#d4a63a99'; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, 54, 31, 0, 0, Math.PI * 2); c.stroke(); }
+}
+function gBench(c, x, y) {
+  gE(c, x, y + 10, 24, 3.6, '#00000022'); gR(c, x - 22, y - 2, 44, 5, '#a8734a', '#0003'); gR(c, x - 22, y - 12, 44, 3.4, '#a8734a'); gR(c, x - 22, y - 7, 44, 3.4, '#a8734a'); gR(c, x - 19, y + 3, 3.4, 9, '#3b3f48'); gR(c, x + 16, y + 3, 3.4, 9, '#3b3f48'); gR(c, x - 20, y - 12, 3, 12, '#3b3f48'); gR(c, x + 17, y - 12, 3, 12, '#3b3f48');
+}
+function gBike(c, x, y) {
+  gE(c, x, y + 11, 22, 3, '#00000022'); c.strokeStyle = '#2b2b33'; c.lineWidth = 2; [-13, 13].forEach(dx => { c.beginPath(); c.arc(x + dx, y + 4, 8, 0, Math.PI * 2); c.stroke(); gC(c, x + dx, y + 4, 1.4, '#888'); });
+  c.strokeStyle = '#e8567a'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x - 13, y + 4); c.lineTo(x - 3, y - 6); c.lineTo(x + 9, y - 6); c.lineTo(x + 13, y + 4); c.moveTo(x - 3, y - 6); c.lineTo(x + 1, y + 4); c.lineTo(x - 13, y + 4); c.stroke();
+  gL(c, x - 4, y - 8, x - 6, y - 8, '#222', 3); gL(c, x + 9, y - 6, x + 8, y - 12, '#222', 1.6); gL(c, x + 6, y - 12, x + 11, y - 12, '#222', 1.6); gR(c, x - 4, y + 7, 9, 2, '#222'); gR(c, x + 5, y - 17, 11, 6, '#c8a96a', '#0003'); gL(c, x + 6, y - 17, x + 15, y - 12, '#8a6a3a', 0.8);
+}
+function gLampPost(c, x, y, glow) {
+  c.save(); c.translate(x, y); c.scale(0.58, 0.58); c.translate(-x, -y);
+  gE(c, x, y + 2, 8, 2.4, '#00000022'); gR(c, x - 3, y - 4, 6, 6, '#2f3a40'); gR(c, x - 1.4, y - 42, 2.8, 40, '#3b4650'); gR(c, x - 6, y - 50, 12, 9, '#ffe9a8', '#2f3a40'); gP(c, [[x - 8, y - 50], [x, y - 57], [x + 8, y - 50]], '#2f3a40'); gC(c, x, y - 58, 1.6, '#2f3a40');
+  if (glow > 0.01 && c.createRadialGradient) { const g = c.createRadialGradient(x, y - 46, 2, x, y - 46, 46); if (g && g.addColorStop) { g.addColorStop(0, `rgba(255,226,140,${(0.5 * glow).toFixed(3)})`); g.addColorStop(1, 'rgba(255,226,140,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - 50, y - 96, 100, 100); c.restore(); } }
+  c.restore();
 }
 function gNeonOpen(c, x, y, on, tm) {
   gR(c, x - 2, y - 1, 70, 25, '#2b2230'); gR(c, x, y + 1, 66, 21, '#15101c'); gL(c, x + 14, y - 8, x + 14, y - 1, '#555', 1); gL(c, x + 52, y - 8, x + 52, y - 1, '#555', 1);

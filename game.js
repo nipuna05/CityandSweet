@@ -906,6 +906,8 @@ function drawOutside(tm) {
     ctx.fillStyle = '#00000014'; ctx.beginPath(); ctx.ellipse(sx, sy + off + sz * 0.38, sz * 0.4, sz * 0.12, 0, 0, 7); ctx.fill();
     emo(d.e, sx + sway, sy + off, sz);
   });
+  // street furniture: bench, parked bicycle and two lamp posts (they light up at dusk)
+  { const gl = Math.min(1, Math.max(0, (skyTint()[3] - 0.08) / 0.2)); gBench(ctx, 268, 456); gBike(ctx, 360, 450); gLampPost(ctx, 196, 466, gl); gLampPost(ctx, 494, 466, gl); }
   // beauty sign
   ctx.fillStyle = '#c28b5a'; ctx.fillRect(10, 472, 138, 24); ctx.fillStyle = '#e8b887'; ctx.fillRect(12, 474, 134, 20);
   ctx.fillStyle = '#9a6a3f'; ctx.fillRect(22, 496, 6, 4); ctx.fillRect(130, 496, 6, 4);
@@ -953,7 +955,7 @@ function drawFront() {
   ctx.fillStyle = '#9c6b8a'; ctx.fillRect(DOOR.x - 20, 418, 40, 8);
 }
 function draw() {
-  const T0 = tier(), th = CITY_THEME[S.at], T = Object.assign({}, T0, { wall: th.wall || T0.wall, sign: th.sign || T0.sign, city: S.at }), tm = performance.now() / 1000;
+  const T0 = tier(), th = CITY_THEME[S.at], T = Object.assign({}, T0, { wall: th.wall || T0.wall, sign: th.sign || T0.sign, city: S.at, owned: S.tables }), tm = performance.now() / 1000;
   ctx.clearRect(0, 0, W, H);
   // street + drive-in lane
   ctx.fillStyle = '#c9c9d1'; ctx.fillRect(0, 0, W, H);
