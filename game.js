@@ -982,7 +982,7 @@ function draw() {
     const g = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.45, W * 0.45, H * 0.5, W * 0.75);
     if (g && g.addColorStop) { g.addColorStop(0, 'rgba(60,20,40,0)'); g.addColorStop(1, 'rgba(60,20,40,0.22)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   }
-  R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 15, f.col); ctx.globalAlpha = 1; });
+  R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 11, f.col); ctx.globalAlpha = 1; });
 }
 
 /* wall clock + day/night tint */
