@@ -455,7 +455,7 @@ function staticStaffTick(s, dt) {
 }
 
 /* ---------------------------  DRIVE-IN  --------------------------- */
-const CAR_X = 735, WIN_Y = 200, CAR_GAP = 74;
+const CAR_X = 696, WIN_Y = 200, CAR_GAP = 74;     // cars use the lane next to the window, not the centre line
 const CAR_COLS = ['#e8567a', '#4c6ef5', '#37b24d', '#f59f00', '#9c5ac9', '#16a6b6', '#e8590c', '#ffffff'];
 function updateDrive(dt) {
   const D = S.drive;
@@ -498,7 +498,7 @@ function updateBin(dt) {
 }
 
 /* Fertilizer is sold to a lorry that drives in, loads up at the eco shop, pays and leaves */
-const TRUCK_X = 686, TRUCK_Y = 452;
+const TRUCK_X = 766, TRUCK_Y = 452;               // the truck uses the far lane so it never blocks the drive-in queue
 const truckCap = () => 8 + 6 * S.bin.lvl;
 function callTruck(auto) {
   const B = S.bin;
@@ -551,7 +551,7 @@ function updateEconomy(dt) {
 /* ---------------------------  PLAYER (you)  --------------------------- */
 const keys = {};
 const READY_STAND_Y = 150;
-function layoutReady() { R.ready.forEach((r, i) => { r.x = 478 + (i % 5) * 34; r.y = 80 - Math.floor(i / 5) * 20; }); }
+function layoutReady() { R.ready.forEach((r, i) => { const row = Math.floor(i / 6); r.x = 474 + (i % 6) * 29 + (row % 2 ? 14 : 0); r.y = 79 - row * 10; }); }
 function updatePlayer(dt) {
   const P = R.player, sp = 125;
   const dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
@@ -647,7 +647,6 @@ function drawOutside(tm) {
   ctx.fillStyle = '#00000018'; ctx.beginPath(); ctx.ellipse(BIN.x, BIN.y + 22, 18, 5, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#37b24d'; ctx.fillRect(BIN.x - 13, BIN.y - 12, 26, 32); ctx.fillStyle = '#2b8a3e'; ctx.fillRect(BIN.x - 16, BIN.y - 19, 32, 8); ctx.fillRect(BIN.x - 4, BIN.y - 23, 8, 4);
   txt('♻', BIN.x, BIN.y + 5, 18, '#e9fbe9');
-  txt('DUSTBIN', BIN.x, BIN.y + 27, 8, '#3d5a2a');
   if (B.owned) bar(BIN.x, BIN.y - 28, 34, B.waste / 10, '#2b8a3e');
   // boutique
   if (B.owned) {
@@ -656,7 +655,7 @@ function drawOutside(tm) {
     ctx.fillStyle = '#fff4d6'; ctx.strokeStyle = '#c99a6b'; ctx.lineWidth = 2; ctx.fillRect(bx - 32, by - 14, 64, 38); ctx.strokeRect(bx - 32, by - 14, 64, 38);
     for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#40c057'; ctx.fillRect(bx - 36 + i * 9, by - 28, 9, 14); }
     ctx.fillStyle = '#2b8a3e'; for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(bx - 31.5 + i * 9, by - 14, 4.5, 0, Math.PI); ctx.fill(); }
-    txt('ECO SHOP', bx, by - 21, 9, '#1b5e20');
+    ctx.fillStyle = '#1b5e20'; ctx.fillRect(bx - 29, by + 27, 58, 12); txt('ECO SHOP', bx, by + 33, 9, '#ffffff');      // name plaque (readable, not on the stripes)
     ctx.fillStyle = '#6b8a4a'; ctx.fillRect(bx - 24, by - 6, 30, 22); txt('🌱 ' + Math.floor(B.fert), bx - 9, by + 5, 11, '#fff');      // chalkboard: stock
     ctx.fillStyle = '#ffffffcc'; ctx.fillRect(bx + 10, by - 6, 18, 22); emo('🧑‍🌾', bx + 19, by + 5, 14);
     emo('🌿', bx - 38, by + 14, 18); emo('🌿', bx + 38, by + 14, 18);
@@ -667,13 +666,19 @@ function drawOutside(tm) {
 }
 // shop front: striped awning, back door, welcome mat
 function drawFront() {
-  for (let i = 0; i < 22; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#ff6b9d'; ctx.fillRect(i * 30, 398, 30, 12); }
-  ctx.fillStyle = '#ff6b9d'; for (let i = 0; i < 22; i += 2) { ctx.beginPath(); ctx.arc(i * 30 + 15, 410, 15, 0, Math.PI); ctx.fill(); }
-  ctx.fillStyle = '#ffffff'; for (let i = 1; i < 22; i += 2) { ctx.beginPath(); ctx.arc(i * 30 + 15, 410, 15, 0, Math.PI); ctx.fill(); }
-  ctx.fillStyle = '#eadfcb'; ctx.fillRect(DOOR.x - 28, 396, 56, 28);                      // doorway cut in the wall + awning
-  ctx.fillStyle = '#fff3e6'; ctx.fillRect(DOOR.x - 28, 392, 56, 8);
-  ctx.fillStyle = '#8a5a2b'; ctx.fillRect(DOOR.x - 32, 384, 5, 22); ctx.fillRect(DOOR.x + 27, 384, 5, 22); ctx.fillRect(DOOR.x - 32, 380, 64, 5);
-  ctx.fillStyle = '#9c6b8a'; ctx.fillRect(DOOR.x - 20, 414, 40, 9); txt('BACK DOOR', DOOR.x, 376, 9, '#8a5a2b');
+  // striped awning along the whole front, with a clear gap over the back door
+  for (let i = 0; i < 22; i++) {
+    const cx = i * 30 + 15; if (Math.abs(cx - DOOR.x) < 34) continue;
+    ctx.fillStyle = i % 2 ? '#ffffff' : '#ff6b9d'; ctx.fillRect(i * 30, 398, 30, 12);
+    ctx.beginPath(); ctx.arc(cx, 410, 15, 0, Math.PI); ctx.fill();
+  }
+  // open doorway in the wall: footpath showing through, wooden frame, hanging sign, mat
+  ctx.fillStyle = '#eadfcb'; ctx.fillRect(DOOR.x - 28, 396, 56, 24);
+  ctx.fillStyle = '#fff3e6'; ctx.fillRect(DOOR.x - 28, 388, 56, 10);
+  ctx.fillStyle = '#8a5a2b'; ctx.fillRect(DOOR.x - 32, 382, 5, 28); ctx.fillRect(DOOR.x + 27, 382, 5, 28); ctx.fillRect(DOOR.x - 34, 376, 68, 7);
+  ctx.fillStyle = '#5b3a1e'; ctx.fillRect(DOOR.x - 26, 362, 52, 12); txt('BACK DOOR', DOOR.x, 368, 8, '#ffe8a3');
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(DOOR.x - 20, 362); ctx.lineTo(DOOR.x - 20, 376); ctx.moveTo(DOOR.x + 20, 362); ctx.lineTo(DOOR.x + 20, 376); ctx.stroke();
+  ctx.fillStyle = '#9c6b8a'; ctx.fillRect(DOOR.x - 20, 418, 40, 8);
 }
 function draw() {
   const T = tier(), tm = performance.now() / 1000;
@@ -703,11 +708,11 @@ function draw() {
   for (let i = S.tables; i < T.tables; i++) { const { tx, ty } = tablePos(i); ctx.strokeStyle = '#d9a37b88'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tx, ty + 12, 28, 17, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); txt('+ table', tx, ty + 12, 10, '#c9a07b'); }
   // eye-catching pick-up display: spotlights, bobbing items
   R.ready.forEach((r, i) => {
-    const bob = Math.sin(tm * 4 + i) * 2.5, pulse = 0.5 + 0.5 * Math.sin(tm * 5 + i);
-    ctx.fillStyle = `rgba(255,236,120,${0.25 + 0.25 * pulse})`; ctx.beginPath(); ctx.ellipse(r.x, r.y + 18, 21 + pulse * 3, 7 + pulse, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 17, 15, 4.5, 0, 0, 7); ctx.fill();
-    drawItem(r.item, r.x, r.y + bob, 36);
-    [[-17, -16], [17, -12]].forEach(([sx, sy], q) => { const a = 0.4 + 0.6 * Math.abs(Math.sin(tm * 3 + i + q)); ctx.globalAlpha = a; txt('✦', r.x + sx, r.y + sy + bob, 10, '#f59f00'); ctx.globalAlpha = 1; });
+    const bob = Math.sin(tm * 4 + i) * 1.5, pulse = 0.5 + 0.5 * Math.sin(tm * 5 + i);
+    ctx.fillStyle = `rgba(255,236,120,${0.25 + 0.25 * pulse})`; ctx.beginPath(); ctx.ellipse(r.x, r.y + 14, 16 + pulse * 2, 5 + pulse, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 13, 11, 3.4, 0, 0, 7); ctx.fill();
+    drawItem(r.item, r.x, r.y + bob, 27);
+    ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(tm * 3 + i)); txt('✦', r.x + 13, r.y - 10 + bob, 8, '#f59f00'); ctx.globalAlpha = 1;
   });
   // --- everything that stands up is depth-sorted by its y
   const Dr = [];
@@ -751,13 +756,13 @@ function draw() {
   });
   // drive-in kiosk, cars, fertilizer lorry
   drawDriveWindow(ctx);
-  if (S.drive.owned) { txt('DRIVE-IN', 700, 100, 12, '#fff'); txt(S.drive.on ? 'OPEN' : 'CLOSED', 700, 115, 11, S.drive.on ? '#8ce99a' : '#ffa8a8'); }
-  else { txt('🔒 Drive-in', 700, 100, 12, '#ddd'); txt('Lv4 + $1000 earned', 700, 116, 10, '#ddd'); }
+  if (S.drive.owned) { txt('DRIVE-IN', 766, 100, 12, '#fff'); txt(S.drive.on ? 'OPEN' : 'CLOSED', 766, 115, 11, S.drive.on ? '#8ce99a' : '#ffa8a8'); }
+  else { txt('🔒 Drive-in', 766, 100, 12, '#ddd'); txt('Lv4 + $1000 earned', 766, 116, 10, '#ddd'); }
   R.cars.forEach(c => {
     drawCarGfx(ctx, c.x, c.y, c.col, c.driver, tm, c.left);
     if (!c.left) {
       bar(c.x, c.y - 40, 40, c.pat / 80, '#37b24d');
-      if (c.state === 'handover') { const f = Math.min(1, c.ht / 0.9); drawItem(c.item, 662 + (c.x - 690) * f, c.y - 4 - Math.sin(f * Math.PI) * 10, 22); }
+      if (c.state === 'handover') { const f = Math.min(1, c.ht / 0.9); drawItem(c.item, 664 + (c.x - 20 - 664) * f, c.y - 4 - Math.sin(f * Math.PI) * 10, 20); }
       else { drawBubble(ctx, c.x + 38, c.y - 18, 13, 1); drawItem(c.item, c.x + 38, c.y - 18, 16); if (c.ready) txt('✔', c.x + 38, c.y + 2, 12, '#2b8a3e'); }
     }
   });
