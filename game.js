@@ -314,7 +314,7 @@ function addDirty(st) {
   st.dirty = d; R.dirty.push(d);
 }
 const dirtyTotal = () => R.dirty.reduce((a, d) => a + d.n, 0);
-const cleanliness = () => Math.max(0, 1 - 0.08 * dirtyTotal());
+const cleanliness = () => Math.max(0, 1 - 0.05 * dirtyTotal());
 function takeDirty(list) { R.dirty = R.dirty.filter(d => !list.includes(d)); list.forEach(d => { if (d.seat) d.seat.dirty = null; }); }
 function dumpTrash(n, x, y) {
   if (S.bin.owned) S.bin.waste += n;
@@ -416,9 +416,9 @@ function waiterTick(s, dt) {
     case 'toDirty':
       if (!R.dirty.includes(w.dirt)) { w.state = 'idle'; w.dirt = null; break; }
       if (walkTo(w, w.dirt.x, w.dirt.y + 12, sp, dt)) {
-        const near = R.dirty.filter(d => d === w.dirt || ((!d.claimed || d.claimed === s) && Math.hypot(d.x - w.dirt.x, d.y - w.dirt.y) < 110));
+        const near = R.dirty.filter(d => d === w.dirt || ((!d.claimed || d.claimed === s) && Math.hypot(d.x - w.dirt.x, d.y - w.dirt.y) < 160));
         const take = []; let n = 0;
-        near.forEach(d => { if (n + d.n <= 3 * cap || !take.length) { take.push(d); n += d.n; } });
+        near.forEach(d => { if (n + d.n <= 6 * cap || !take.length) { take.push(d); n += d.n; } });
         takeDirty(take); w.trash = n; w.dirt = null; w.state = 'toBin';
       } break;
     case 'toBin':
@@ -477,20 +477,41 @@ function updateBin(dt) {
   const rate = 0.35 * B.lvl * dt;
   const use = Math.min(B.waste, rate * 2);
   B.waste -= use; B.fert += use / 2;
-  if (B.auto) {
-    R.binT -= dt;
-    if (R.binT <= 0 && B.fert >= 1) {
-      R.binT = rnd(4, 7) / (1 + beauty() * 0.01);
-      const n = Math.min(Math.floor(B.fert), 1 + B.lvl);
-      sellFert(n, true);
-    }
-  }
 }
-function sellFert(n, silent) {
-  const B = S.bin; n = Math.min(n, Math.floor(B.fert)); if (n <= 0) return;
-  B.fert -= n; B.sold += n; const v = Math.round(n * fertPrice());
-  gain(v, 590, 440); addXp(Math.ceil(n / 2));
-  if (!silent) toast(`Sold ${n} fertilizer for $${v}`, 'good');
+
+/* Fertilizer is sold to a lorry that drives in, loads up at the eco shop, pays and leaves */
+const TRUCK_X = 692, TRUCK_Y = 452;
+const truckCap = () => 8 + 6 * S.bin.lvl;
+function callTruck(auto) {
+  const B = S.bin;
+  if (!B.owned || R.truck) return;
+  if (!auto && B.fert < 1) return toast('No fertilizer ready yet – recycle more dishes first', 'bad');
+  R.truck = { x: TRUCK_X, y: 580, state: 'arrive', take: 0, t: 0, dur: 1 };
+  if (!auto) toast('📞 Fertilizer truck is on its way!');
+}
+function truckStatus() {
+  const T = R.truck;
+  if (T) return T.state === 'arrive' ? 'Truck is arriving…' : T.state === 'load' ? 'Truck is loading…' : 'Truck is leaving';
+  if (R.truckCd > 0) return `Next truck available in ${Math.ceil(R.truckCd)}s`;
+  return S.bin.auto ? (S.bin.fert >= 6 ? 'Truck will be called shortly' : 'Auto: truck comes when 6+ units are ready') : 'Ready to call';
+}
+function updateTruck(dt) {
+  const B = S.bin, T = R.truck;
+  R.truckCd = Math.max(0, (R.truckCd || 0) - dt);
+  if (!B.owned) return;
+  if (!T) { if (B.auto && !R.truckCd && B.fert >= 6) callTruck(true); return; }
+  if (T.state === 'arrive') {
+    if (moveToward(T, TRUCK_X, TRUCK_Y, 120, dt)) {
+      T.take = Math.min(Math.floor(B.fert), truckCap()); B.fert -= T.take; T.dur = 1.5 + T.take * 0.25; T.t = 0; T.state = 'load';
+    }
+  } else if (T.state === 'load') {
+    T.t += dt;
+    if (T.t >= T.dur) {
+      const v = Math.round(T.take * fertPrice() * 1.1);       // +10% bulk price
+      if (T.take > 0) { B.sold += T.take; gain(v, T.x - 10, T.y - 50); addXp(Math.ceil(T.take / 2)); toast(`🚚 Truck bought ${T.take} fertilizer for $${v}`, 'good'); }
+      T.state = 'leave';
+    }
+  } else { T.y -= 130 * dt; if (T.y < -80) { R.truck = null; R.truckCd = 25; } }
 }
 
 /* ---------------------------  ECONOMY TICKS  --------------------------- */
@@ -545,7 +566,7 @@ function update(dt) {
     const f = (0.6 + 0.4 * cleanliness()) * tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
     const n = spawnGroup(); R.spawnT = rnd(3.5, 6) * Math.max(1, n * 0.8) / f;
   }
-  updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateEconomy(dt);
+  updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateTruck(dt); updateEconomy(dt);
   S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
   R.fx.forEach(f => { f.t += dt; f.y -= 22 * dt; }); R.fx = R.fx.filter(f => f.t < 1.4);
 }
@@ -755,6 +776,16 @@ function draw() {
   if (S.drive.owned) { txt('DRIVE-IN', 700, 135, 12, '#fff'); txt(S.drive.on ? 'OPEN' : 'CLOSED', 700, 150, 11, S.drive.on ? '#8ce99a' : '#ffa8a8'); }
   else { txt('🔒 Drive-in', 700, 140, 12, '#ddd'); txt('Lv4 + $1000 earned', 700, 156, 10, '#ddd'); }
   R.cars.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); emo(c.face, 0, 0, 44); emo(c.item.e, 0, -26, 16); if (!c.left) bar(0, 24, 40, c.pat / 70, '#37b24d'); ctx.restore(); });
+  // fertilizer lorry
+  if (R.truck) {
+    const T = R.truck;
+    ctx.fillStyle = '#00000022'; ctx.beginPath(); ctx.ellipse(T.x, T.y + 26, 26, 6, 0, 0, 7); ctx.fill();
+    emo('🚚', T.x, T.y, 56);
+    if (T.state === 'load') {
+      for (let i = 0; i < 3; i++) { const f = ((T.t * 1.6 + i / 3) % 1); emo('🌱', BOOTH.x + 36 + (T.x - 30 - BOOTH.x - 36) * f, BOOTH.y + 6 - Math.sin(f * Math.PI) * 10, 14); }
+      bar(T.x, T.y - 40, 50, T.t / T.dur, '#2b8a3e'); txt(`🌱 ${T.take}`, T.x, T.y - 50, 11, '#2b8a3e');
+    } else if (T.state === 'arrive') txt('Fertilizer buyer', T.x, T.y - 40, 10, '#fff');
+  }
   // floating text
   R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 15, f.col); ctx.globalAlpha = 1; });
 }
@@ -762,7 +793,7 @@ function draw() {
 /* ---------------------------  INPUT  --------------------------- */
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
-  if (S.bin.owned && Math.hypot(x - BOOTH.x, y - BOOTH.y) < 44) { sellFert(Math.floor(S.bin.fert)); return; }
+  if (S.bin.owned && Math.hypot(x - BOOTH.x, y - BOOTH.y) < 44) { callTruck(false); return; }
   let tx = x, ty = y;
   const c = R.custs.find(c => (c.state === 'needOrder' || c.state === 'waiting') && Math.hypot(c.x - x, c.y - 20 - y) < 36);
   if (c) { tx = c.x; ty = c.y + 22; }
@@ -814,7 +845,7 @@ const A = {
   buyBin: () => { if (binUnlocked() && spend(250)) { S.bin.owned = true; toast('♻️ Recycle booth ready! Customer waste becomes fertilizer.', 'lv'); } },
   upBin: () => { if (S.bin.lvl < 6 && spend(Math.round(400 * Math.pow(1.9, S.bin.lvl)))) S.bin.lvl++; },
   binAuto: () => { S.bin.auto = !S.bin.auto; },
-  sellFert: () => sellFert(Math.floor(S.bin.fert)),
+  callTruck: () => callTruck(false),
   plot: i => {
     const p = S.plots[i];
     if (S.level < 5) return;
@@ -915,9 +946,9 @@ function pSvc() {
   else {
     const up = Math.round(400 * Math.pow(1.9, B.lvl));
     h += `<div class="card"><div class="ic">🏪</div><div class="tx"><b>Recycle booth L${B.lvl}</b>
-      <small>Dishes in bin: ${B.waste.toFixed(1)} · Cleaned so far: ${S.cleaned || 0} · Fertilizer: <b>${Math.floor(B.fert)}</b> · Price ${$$(Math.round(fertPrice()))} each · Sold ${B.sold}</small>
+      <small>Dishes in bin: ${B.waste.toFixed(1)} · Cleaned so far: ${S.cleaned || 0} · Fertilizer: <b>${Math.floor(B.fert)}</b> · Price ${$$(Math.round(fertPrice()))} each (+10% bulk) · Sold ${B.sold}</small><small>🚚 ${truckStatus()} · a truck takes up to ${truckCap()} per visit</small>
       <div class="mini"><i style="width:${Math.min(100, B.waste * 10)}%"></i></div></div>
-      <div style="display:flex;flex-direction:column;gap:4px">${btn('Sell all', 'sellFert', undefined, undefined, 'sm green')}${btn('Auto: ' + (B.auto ? 'ON' : 'OFF'), 'binAuto', undefined, undefined, 'sm ghost')}${B.lvl < 6 ? btn('⬆ ' + $$(up), 'upBin', undefined, up, 'sm') : ''}</div></div>`;
+      <div style="display:flex;flex-direction:column;gap:4px"><button class="b sm green" data-a="callTruck" ${R.truck || B.fert < 1 ? 'disabled' : ''}>📞 Call truck</button>${btn('Auto-call: ' + (B.auto ? 'ON' : 'OFF'), 'binAuto', undefined, undefined, 'sm ghost')}${B.lvl < 6 ? btn('⬆ ' + $$(up), 'upBin', undefined, up, 'sm') : ''}</div></div>`;
   }
   return h;
 }
