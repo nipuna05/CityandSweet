@@ -588,8 +588,63 @@ function gBaguettes(c, x, y) {
   gE(c, x, y + 10, 11, 3, '#00000022'); gR(c, x - 9, y - 1, 18, 11, '#a8743f'); gR(c, x - 9, y - 1, 18, 2.2, '#c08a4f'); for (let i = 0; i < 3; i++) gL(c, x - 9, y + 3 + i * 2.6, x + 9, y + 3 + i * 2.6, '#8a5a2b', 0.8);
   [[-5, -4], [0, -7], [5, -3]].forEach(([dx, dy], i) => { gL(c, x + dx - 1, y + 1, x + dx + 3 * (i - 1), y + dy - 9, '#d9a066', 3.6); for (let k = 0; k < 3; k++) gC(c, x + dx + 3 * (i - 1) * (k / 3) - 0.6, y + dy - 3 - k * 2.2, 0.7, '#a8743f'); });
 }
+/* Berry Beach */
+function gSurfboard(c, x, y, col, lean) {
+  c.save(); c.translate(x, y); c.rotate(lean); c.fillStyle = col; c.strokeStyle = '#0003'; c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, 5.4, 19, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+  gL(c, 0, -18, 0, 18, '#ffffffcc', 1.4); gP(c, [[-1.6, 8], [1.6, 8], [0, 15]], '#ffffff88'); c.restore();
+}
+function gSurfRack(c, x, y) {
+  gE(c, x, y + 20, 18, 3.6, '#00000022'); gR(c, x - 17, y + 15, 34, 4, '#8a5a2b'); gR(c, x - 15, y + 17, 3, 6, '#6b4a2b'); gR(c, x + 12, y + 17, 3, 6, '#6b4a2b');
+  gSurfboard(c, x - 9, y - 2, '#ff6b9d', -0.12); gSurfboard(c, x + 1, y - 3, '#ffd43b', 0.02); gSurfboard(c, x + 11, y - 1, '#4dabf7', 0.14);
+}
+function gLifebuoy(c, x, y) {
+  gC(c, x, y, 11, '#fff', '#0003'); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; c.fillStyle = '#e03131'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 11, a - 0.4, a + 0.4); c.closePath(); c.fill(); }
+  gC(c, x, y, 5.2, '#e8f4ff', '#0003'); gC(c, x, y, 5.2, '#e8f4ff00', '#0002');
+}
+function gBeachUmbrella(c, x, y, tm) {
+  gE(c, x, y + 20, 15, 3.4, '#00000022'); gL(c, x, y + 20, x + 1, y - 20, '#8a5a2b', 2.2);
+  const cols = ['#ff6b6b', '#fff', '#ff6b6b', '#fff', '#ff6b6b']; for (let i = 0; i < 5; i++) { const a1 = Math.PI + i * Math.PI / 5, a2 = a1 + Math.PI / 5; c.fillStyle = cols[i]; c.beginPath(); c.moveTo(x + 1, y - 20); c.arc(x + 1, y - 20, 24, a1, a2); c.closePath(); c.fill(); }
+  c.strokeStyle = '#0002'; c.lineWidth = 1; c.beginPath(); c.arc(x + 1, y - 20, 24, Math.PI, 0); c.stroke();
+}
+function gSandBucket(c, x, y) {
+  gE(c, x, y + 8, 12, 3, '#00000022'); gE(c, x, y + 6, 10, 3, '#f2d9a6'); gP(c, [[x - 5, y - 6], [x + 5, y - 6], [x + 4, y + 5], [x - 4, y + 5]], '#4dabf7', '#0003'); gL(c, x - 5, y - 6, x - 2, y - 11, '#fff', 1); gL(c, x + 5, y - 6, x + 2, y - 11, '#fff', 1);
+  gE(c, x + 13, y + 6, 6, 3.4, '#f2d9a6'); gP(c, [[x + 9, y + 4], [x + 17, y + 4], [x + 13, y - 6]], '#ffb3cd', '#0003'); gC(c, x + 13, y - 7, 1.6, '#fff');
+}
+function gShellGarland(c, x1, x2, y, tm) {
+  const n = Math.round((x2 - x1) / 30); gL(c, x1, y - 2, x2, y - 2, '#c8a96a', 1);
+  for (let i = 0; i <= n; i++) { const x = x1 + i * (x2 - x1) / n; gL(c, x, y - 2, x, y + 4, '#c8a96a', 1); if (i % 2) { gP(c, [[x, y + 12], [x - 5, y + 4], [x + 5, y + 4]], '#ffd6e6', '#0003'); for (let k = -1; k <= 1; k++) gL(c, x, y + 12, x + k * 3, y + 5, '#ff9ec2', 0.7); } else { gC(c, x, y + 8, 4, '#4dabf7', '#0003'); gL(c, x - 3, y + 8, x + 3, y + 8, '#fff9', 1); } }
+}
+/* New York */
+function gTaxiSign(c, x, y, tm) {
+  gR(c, x - 15, y - 6, 30, 12, '#ffd43b', '#0003'); gR(c, x - 15, y - 6, 30, 3, '#111'); for (let i = 0; i < 6; i++) gR(c, x - 15 + i * 5, y - 6, 2.5, 3, '#fff'); gT(c, 'TAXI', x, y + 2, 9, '#222'); gR(c, x - 6, y - 10, 12, 4, '#f59f00'); gL(c, x - 9, y - 6, x - 9, 127, '#6b4a2b', 1); gL(c, x + 9, y - 6, x + 9, 127, '#6b4a2b', 1);
+}
+function gSkylinePoster(c, x, y) {
+  gR(c, x - 17, y - 24, 34, 48, '#fff6e0', '#8a5a2b'); gR(c, x - 14, y - 21, 28, 34, '#243b6b'); [[-12, 4, 6, 18], [-6, 0, 5, 22], [0, 6, 6, 16], [6, -2, 6, 24], [12, 6, 4, 14]].forEach(([dx, h0, w, h]) => gR(c, x + dx - w / 2, y + 13 - h, w, h, '#0e1a36'));
+  for (let i = 0; i < 9; i++) gR(c, x - 11 + (i % 5) * 5.4, y - 6 + (i % 3) * 6, 1.4, 1.6, '#ffe08a'); gP(c, [[x + 4, y - 20], [x + 6, y - 20], [x + 5, y - 24]], '#ffd43b');
+  gT(c, 'NEW YORK', x, y + 18, 6.5, '#8a5a2b');
+}
+function gPosterEasel(c, x, y) {
+  gE(c, x, y + 28, 15, 3.4, '#00000022'); gL(c, x - 12, y + 28, x - 4, y - 10, '#8a5a2b', 2.4); gL(c, x + 12, y + 28, x + 4, y - 10, '#8a5a2b', 2.4); gL(c, x, y + 2, x, y + 28, '#6b4a2b', 2); gR(c, x - 15, y + 10, 30, 3, '#8a5a2b');
+  gSkylinePoster(c, x, y - 12);
+}
+function gLifebuoyPost(c, x, y) {
+  gE(c, x, y + 26, 10, 3, '#00000022'); gR(c, x - 3, y - 12, 6, 38, '#8a5a2b'); gR(c, x - 3, y - 12, 6, 3, '#a8734a'); gR(c, x - 8, y + 24, 16, 3, '#6b4a2b'); gL(c, x - 3, y - 6, x - 10, y - 6, '#8a5a2b', 2.4); gL(c, x + 3, y - 6, x + 10, y - 6, '#8a5a2b', 2.4);
+  gLifebuoy(c, x, y + 4);
+}
+function gHydrant(c, x, y) {
+  gE(c, x, y + 11, 8, 2.6, '#00000022'); gR(c, x - 5, y - 4, 10, 14, '#e03131', '#0003'); gR(c, x - 6.4, y + 7, 12.8, 3.4, '#c92a2a'); gC(c, x, y - 4, 5, '#e03131', '#0003'); gR(c, x - 1.4, y - 11, 2.8, 4, '#c92a2a'); gR(c, x - 9, y, 5, 4, '#c92a2a'); gR(c, x + 4, y, 5, 4, '#c92a2a'); gC(c, x - 9, y + 2, 1.6, '#ffd43b'); gC(c, x + 9, y + 2, 1.6, '#ffd43b');
+}
+function gPretzelCart(c, x, y, tm) {
+  gE(c, x, y + 15, 17, 3.4, '#00000022'); gR(c, x - 14, y, 28, 12, '#1971c2', '#0003'); gR(c, x - 14, y, 28, 3, '#e03131'); gC(c, x - 9, y + 14, 3.4, '#333'); gC(c, x + 9, y + 14, 3.4, '#333');
+  gL(c, x - 12, y, x - 12, y - 17, '#555', 1.4); gL(c, x + 12, y, x + 12, y - 17, '#555', 1.4);
+  [['#ff6b6b', -12], ['#fff', -4], ['#ff6b6b', 4], ['#fff', 12]].forEach(([col, dx]) => gP(c, [[x + dx - 4, y - 17], [x + dx + 4, y - 17], [x + dx, y - 9]], col, '#0002'));
+  gT(c, '🥨', x, y - 1, 10, '#000'); gT(c, 'PRETZELS', x, y + 9.5, 5.4, '#fff');
+  const s = (tm * 0.4) % 1; c.globalAlpha = 0.5 * (1 - s); gE(c, x - 3 + Math.sin(tm * 3) * 2, y - 12 - s * 10, 2.2, 1.6, '#ffffff'); c.globalAlpha = 1;
+}
 function drawCityDecor(c, city, tm) {
   if (city === 'tokyo') { gLanternRow(c, 140, 560, 132, tm); gStoneLantern(c, 512, 338, tm); gBonsai(c, 566, 334, tm); gManeki(c, 560, 276, tm); }
+    else if (city === 'berry') { gShellGarland(c, 140, 560, 132, tm); gSurfRack(c, 520, 326); gBeachUmbrella(c, 572, 334, tm); gSandBucket(c, 540, 276); gLifebuoyPost(c, 66, 262); }
+  else if (city === 'ny') { gTaxiSign(c, 470, 136, tm); gHydrant(c, 508, 336); gPretzelCart(c, 556, 330, tm); gPosterEasel(c, 66, 262); }
   else if (city === 'paris') { gFlagGarland(c, 140, 560, 132, tm); gEiffel(c, 552, 340); gFlowerStand(c, 592, 332, tm); gBaguettes(c, 540, 276); }
 }
 function gNeonOpen(c, x, y, on, tm) {
