@@ -35,7 +35,8 @@ function staffLook(s) {
 /* track movement so people swing their arms/legs and face where they walk */
 function gTrack(e) {
   const dx = e.x - (e.lx === undefined ? e.x : e.lx), dy = e.y - (e.ly === undefined ? e.y : e.ly), d = Math.hypot(dx, dy);
-  e.moving = d > 0.12; if (e.moving) { e.ph = (e.ph || 0) + d * 0.32; if (Math.abs(dx) > 0.05) e.fc = dx > 0 ? 1 : -1; }
+  e.moving = d > 0.12; e.bk = e.moving && dy < -0.1 && Math.abs(dy) > Math.abs(dx) * 1.1;          // walking away from the viewer → show the back of the head
+  if (e.moving) { e.ph = (e.ph || 0) + d * 0.3; if (Math.abs(dx) > 0.05) e.fc = dx > 0 ? 1 : -1; }
   e.lx = e.x; e.ly = e.y;
 }
 /* o: k scale · face ±1 · moving/ph walk · sit · mood · eat · carry · uni (waiter|chef|cashier|player) · t time */
@@ -44,6 +45,8 @@ function drawPerson(c, L, x, y, o = {}) {
   const sw = o.moving ? Math.sin(o.ph || 0) : 0, sit = !!o.sit, t = o.t || 0, sy = sit ? 5 : 0, skin = L.skin;
   c.save(); c.translate(x, y); c.scale(k * (o.face < 0 ? -1 : 1), k);
   gE(c, 0, 27, 11, 3.6, '#00000026');
+  if (o.moving) { c.translate(0, -Math.abs(Math.sin(o.ph || 0)) * 1.8); c.translate(0, 27); c.rotate(0.07); c.translate(0, -27); }      // step bounce + lean into the walk
+  else if (!sit) c.translate(0, Math.sin(t * 2 + (L.seed || 0)) * 0.5);                                                                // idle breathing
   const dressUni = f && (uni === 'waiter' || uni === 'cashier' || uni === 'chef');
   const skirt = dressUni || (f && L.skirt && uni !== 'player');
   const topCol = { waiter: '#ffffff', chef: '#ffffff', cashier: '#4c6ef5', player: '#ff6b9d', packer: '#ffffff' }[uni] || L.top;
@@ -57,7 +60,7 @@ function drawPerson(c, L, x, y, o = {}) {
   // legs
   if (!sit) {
     for (const s of [-1, 1]) {
-      const p = s * sw, fx = s * 3.3 + p * 4.2, fy = 25 - Math.max(0, p) * 3;
+      const p = s * sw, fx = s * 3.3 + p * 5.6, fy = 25 - Math.max(0, p) * 4.6;
       gL(c, s * 3, hipY, fx, fy - 2, legCol, 4.6); gE(c, fx + s * 0.6, fy, 3.5, 2.1, '#3b2a2a');
     }
   } else {
@@ -82,7 +85,7 @@ function drawPerson(c, L, x, y, o = {}) {
   // arms
   const shY = ty0 + 2;
   for (const s of [-1, 1]) {
-    let hx = s * 9.5, hy = shY + 9 - s * sw * 3;
+    let hx = s * 9.5 + (o.moving ? s * 0.8 : 0), hy = shY + 9 - s * sw * 4.2;
     if (o.carry) { hx = s * 6.5; hy = shY + 8; }
     if (sit) { hx = s * 7.5; hy = shY + 10; }
     if (o.eat && s === 1) { hx = 3.2; hy = hy0 + 4 + Math.sin(t * 6) * 1.2; }
@@ -92,7 +95,10 @@ function drawPerson(c, L, x, y, o = {}) {
   gR(c, -2, -8 + sy, 4, 4, skin);
   gC(c, 0, hy0, 7.2, skin, '#00000022'); gC(c, -7.2, hy0 + 1, 1.6, skin); gC(c, 7.2, hy0 + 1, 1.6, skin);
   if (o.mood === 'angry') gC(c, 0, hy0, 7.2, '#ff2d2d30');
-  // front hair
+  if (o.back) {                                                   // seen from behind: all hair, no face
+    gC(c, 0, hy0 + 0.5, 7.6, L.hs === 'bald' ? skin : (L.hs === 'cap' || uni === 'player') ? L.top : (uni === 'packer' ? '#37b24d' : L.hair));
+    if (uni === 'player' || uni === 'packer' || L.hs === 'cap') gR(c, -7.6, hy0 - 1, 15.2, 2, '#00000022');
+  } else {
   const hc = L.hair;
   const cap = () => { const cc = uni === 'packer' ? '#37b24d' : L.top; c.fillStyle = cc; c.beginPath(); c.arc(0, hy0, 7.7, Math.PI, TAU); c.closePath(); c.fill(); gR(c, 1, hy0 - 3.6, 9, 2.4, cc); };
   const top = () => { c.fillStyle = hc; c.beginPath(); c.arc(0, hy0, 7.7, Math.PI, TAU); c.closePath(); c.fill(); };
@@ -116,6 +122,7 @@ function drawPerson(c, L, x, y, o = {}) {
   c.stroke();
   if (o.mood === 'angry') { gL(c, -4.8, ey - 2.4, -1.4, ey - 1, '#222', 1.1); gL(c, 4.8, ey - 2.4, 1.4, ey - 1, '#222', 1.1); }
   if (o.mood === 'happy' || L.kid) { gC(c, -4.8, hy0 + 3, 1.4, '#ff8fab66'); gC(c, 4.8, hy0 + 3, 1.4, '#ff8fab66'); }
+  }
   if (uni === 'chef') {
     gR(c, -7.5, hy0 - 9, 15, 6, '#fff'); gC(c, -4.5, hy0 - 10, 4.6, '#fff', '#0002'); gC(c, 4.5, hy0 - 10, 4.6, '#fff', '#0002'); gC(c, 0, hy0 - 13, 5.4, '#fff', '#0002');
     gR(c, -7.5, hy0 - 5, 15, 2.2, '#e0e0e8');

@@ -240,7 +240,7 @@ function spawnGroup() {
   if (S.take.on && Math.random() < S.take.mix) {
     const used = R.custs.filter(c => c.takeaway && c.alive).map(c => c.slot), slot = [0, 1, 2].find(i => !used.includes(i));
     if (slot !== undefined) {
-      R.custs.push({ x: -24, y: 315, tx: TK.x, ty: TK.y + slot * 30, state: 'walkTake', takeaway: true, slot, group: R.gid++, item: pick(items), look: randomLook(), face: '🧑', alive: true,
+      R.custs.push({ x: -24, y: 315, tx: TK.x, ty: TK.y + slot * 30, state: 'walkTake', takeaway: true, slot, group: R.gid++, item: pick(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
                      pat: 90 * tier().pat, maxPat: 90 * tier().pat, seat: null, claimed: null, eat: 0 });
       return 1;
     }
@@ -249,7 +249,7 @@ function spawnGroup() {
   if (R.custs.filter(c => c.state === 'queue').length + n > 6) return 0;
   const g = R.gid++;
   for (let k = 0; k < n; k++) {
-    R.custs.push({ x: -24 - k * 20, y: 315, tx: QX, ty: QY, state: 'queue', group: g, item: pick(items), look: randomLook(), face: '🧑', alive: true,
+    R.custs.push({ x: -24 - k * 20, y: 315, tx: QX, ty: QY, state: 'queue', group: g, item: pick(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
                    pat: 100 * tier().pat, maxPat: 100 * tier().pat, seat: null, claimed: null, eat: 0 });
   }
   return n;
@@ -263,8 +263,22 @@ function walkTo(e, tx, ty, sp, dt) {
 }
 function moveToward(e, tx, ty, sp, dt) {
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
-  if (d < 2) return true;
-  const st = Math.min(d, sp * dt); e.x += dx / d * st; e.y += dy / d * st; return d - st < 2;
+  if (d < 2) { e.v = 0; return true; }
+  const want = Math.min(sp, 34 + d * 4.5), v0 = e.v || 0;           // ease out near the target …
+  e.v = v0 + (want - v0) * Math.min(1, dt * 7);                       // … and ease in from a standstill
+  const st = Math.min(d, Math.max(e.v, 22) * dt);
+  e.x += dx / d * st; e.y += dy / d * st;
+  let pushed = false;
+  if (R.tables) for (const t of R.tables) {                           // never walk through a table: slide around it
+    const cx = t.tx, cy = t.ty + 13, ex = (e.x - cx) / 31, ey = (e.y - cy) / 20, v = ex * ex + ey * ey;
+    if (v < 1 && v > 1e-4) {
+      const k = 1 / Math.sqrt(v), nx = ex * 31, ny = ey * 20, len = Math.hypot(nx, ny) || 1;
+      if (!e.sg) e.sg = Math.random() < 0.5 ? 1 : -1;
+      e.x = cx + nx * k - ny / len * st * 0.9 * e.sg; e.y = cy + ny * k + nx / len * st * 0.9 * e.sg; pushed = true;
+    }
+  }
+  if (pushed && d < 26) return true;                                  // target is on the table edge: close enough
+  return d - st < 2;
 }
 function leave(c, angry) {
   c.alive = false; c.state = 'leaving'; c.tx = -40; c.ty = 300; c.angry = angry;
@@ -283,8 +297,8 @@ function updateCustomers(dt) {
   }
   R.custs.forEach(c => {
     switch (c.state) {
-      case 'queue': moveToward(c, c.tx, c.ty, 80, dt); c.pat -= dt; break;
-      case 'walkSeat': if (moveToward(c, c.tx, c.ty, 80, dt)) c.state = 'needOrder'; c.pat -= dt; break;
+      case 'queue': moveToward(c, c.tx, c.ty, 80 * (c.spd || 1), dt); c.pat -= dt; break;
+      case 'walkSeat': if (moveToward(c, c.tx, c.ty, 80 * (c.spd || 1), dt)) c.state = 'needOrder'; c.pat -= dt; break;
       case 'needOrder': case 'waiting': c.pat -= dt; break;
       case 'eating':
         c.eat -= dt;
@@ -295,7 +309,7 @@ function updateCustomers(dt) {
           } else leave(c, false);
         }
         break;
-      case 'walkTake': if (moveToward(c, c.tx, c.ty, 80, dt)) c.state = 'needOrder'; c.pat -= dt; break;
+      case 'walkTake': if (moveToward(c, c.tx, c.ty, 80 * (c.spd || 1), dt)) c.state = 'needOrder'; c.pat -= dt; break;
       case 'leaving': if (moveToward(c, c.tx, c.ty, 90, dt)) c.gone = true; break;
     }
     if (c.alive && c.pat <= 0) leave(c, true);
@@ -412,7 +426,7 @@ function waiterTick(s, dt) {
     }
     case 'toDirty':
       if (!R.dirty.includes(w.dirt)) { w.state = 'idle'; w.dirt = null; break; }
-      if (walkTo(w, w.dirt.x, w.dirt.y + 12, sp, dt)) {
+      if (walkTo(w, w.dirt.seat.x, w.dirt.seat.y, sp, dt)) {
         const near = R.dirty.filter(d => d === w.dirt || ((!d.claimed || d.claimed === s) && Math.hypot(d.x - w.dirt.x, d.y - w.dirt.y) < 160));
         const take = []; let n = 0;
         near.forEach(d => { if (n + d.n <= 6 * cap || !take.length) { take.push(d); n += d.n; } });
@@ -578,6 +592,23 @@ function updatePlayer(dt) {
   R.custs.forEach(c => { if (c.state === 'needOrder' && Math.hypot(c.x - P.x, c.y - P.y) < 40) { takeOrder(c); float(c.x, c.y - 34, '📝'); } });
 }
 
+/* People keep a little personal space so nobody walks through anybody */
+function separatePeople(dt) {
+  const list = [];
+  R.custs.forEach(c => { if (['queue', 'walkSeat', 'walkTake', 'leaving'].includes(c.state)) list.push(c); });
+  S.staff.forEach(s => { if (s.role === 'waiter' && s.run) list.push(s.run); });
+  const P = R.player, gap = 16, k = Math.min(1, dt * 9) * 0.5;
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i];
+    for (let j = i + 1; j < list.length; j++) {
+      const b = list[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d < gap && d > 0.01) { const p = (gap - d) * k / d; a.x -= dx * p; a.y -= dy * p; b.x += dx * p; b.y += dy * p; }
+    }
+    const dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy);          // step around the player (the player is never pushed)
+    if (d < gap && d > 0.01) { const p = (gap - d) * k * 2 / d; a.x += dx * p; a.y += dy * p; }
+  }
+}
+
 /* ---------------------------  MAIN UPDATE  --------------------------- */
 function update(dt) {
   R.spawnT -= dt;
@@ -587,6 +618,7 @@ function update(dt) {
   }
   updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateTruck(dt); updateEconomy(dt);
   S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
+  separatePeople(dt);
   R.fx.forEach(f => { f.t += dt; f.y -= 22 * dt; }); R.fx = R.fx.filter(f => f.t < 1.4);
 }
 
@@ -724,21 +756,21 @@ function draw() {
       gTrack(c);
       const sit = !!c.seat && ['needOrder', 'waiting', 'eating'].includes(c.state), r = c.pat / c.maxPat;
       const mood = c.state === 'leaving' ? (c.angry ? 'angry' : 'happy') : c.state === 'eating' ? 'happy' : r < 0.3 ? 'sad' : 'ok';
-      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, ph: c.ph, face: c.fc || 1, sit, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
+      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, ph: c.ph, face: c.fc || 1, back: c.bk && !sit, sit, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
       if (c.bag) { ctx.fillStyle = '#ff6b9d'; ctx.fillRect(c.x + 8, c.y + 6, 9, 11); ctx.fillStyle = '#fff'; ctx.fillRect(c.x + 10, c.y + 9, 5, 3); ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x + 12.5, c.y + 6, 3, Math.PI, 0); ctx.stroke(); }
     } });
   });
   S.staff.forEach(s => { if (!s.run) return; const w = s.run;
     Dr.push({ y: w.y, f: () => {
       gTrack(w);
-      drawStaffOn(ctx, s, w.x, w.y, 0.95, { moving: w.moving, ph: w.ph, face: w.fc || 1, carry: (w.load && w.load.length > 0) || !!w.trash, t: tm });
+      drawStaffOn(ctx, s, w.x, w.y, 0.95, { moving: w.moving, ph: w.ph, face: w.fc || 1, back: w.bk, carry: (w.load && w.load.length > 0) || !!w.trash, t: tm });
       (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 4 + i * 11, w.y + 4 - i * 3, 17));
     } }); });
   { const P = R.player;
     Dr.push({ y: P.y, f: () => {
       gTrack(P); const pu = 1 + Math.sin(tm * 5) * 0.12;
       ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 25, 19 * pu, 7 * pu, 0, 0, 7); ctx.stroke();
-      drawPerson(ctx, PLAYER_LOOK, P.x, P.y, { uni: 'player', moving: P.moving, ph: P.ph, face: P.fc || 1, carry: !!P.carry || P.trash > 0, t: tm, mood: 'happy' });
+      drawPerson(ctx, PLAYER_LOOK, P.x, P.y, { uni: 'player', moving: P.moving, ph: P.ph, face: P.fc || 1, back: P.bk, carry: !!P.carry || P.trash > 0, t: tm, mood: 'happy' });
       if (P.carry) drawItem(P.carry.item, P.x + 4, P.y + 3, 20);
     } }); }
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
