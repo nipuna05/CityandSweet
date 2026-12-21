@@ -29,10 +29,10 @@ const MACH = {
   candy:  { name: 'Dessert Maker', e: '🍨', unlock: 8, cost: 900, x: 310 },
 };
 const TIERS = [
-  { name: 'Tiny Stall',   cost: 0,     lvl: 1,  tables: 4,  price: 1.00, rate: 1.0,  pat: 1.0,  staff: 3,  wall: '#ffd8e4', sign: '🎪' },
-  { name: 'Cozy Shop',    cost: 400,   lvl: 3,  tables: 6,  price: 1.10, rate: 1.15, pat: 1.1,  staff: 5,  wall: '#ffe3c2', sign: '🏠' },
-  { name: 'Sweet Café',   cost: 2000,  lvl: 6,  tables: 8,  price: 1.22, rate: 1.3,  pat: 1.2,  staff: 7,  wall: '#d3f0d0', sign: '☕' },
-  { name: 'Grand Bistro', cost: 9000,  lvl: 10, tables: 10, price: 1.38, rate: 1.5,  pat: 1.3,  staff: 9,  wall: '#d0e4ff', sign: '🏛️' },
+  { name: 'Tiny Stall',   cost: 0,     lvl: 1,  tables: 3,  price: 1.00, rate: 1.0,  pat: 1.0,  staff: 3,  wall: '#ffd8e4', sign: '🎪' },
+  { name: 'Cozy Shop',    cost: 400,   lvl: 3,  tables: 4,  price: 1.10, rate: 1.15, pat: 1.1,  staff: 5,  wall: '#ffe3c2', sign: '🏠' },
+  { name: 'Sweet Café',   cost: 2000,  lvl: 6,  tables: 6,  price: 1.22, rate: 1.3,  pat: 1.2,  staff: 7,  wall: '#d3f0d0', sign: '☕' },
+  { name: 'Grand Bistro', cost: 9000,  lvl: 10, tables: 9, price: 1.38, rate: 1.5,  pat: 1.3,  staff: 9,  wall: '#d0e4ff', sign: '🏛️' },
   { name: 'Palace Parlor',cost: 40000, lvl: 15, tables: 12, price: 1.60, rate: 1.75, pat: 1.45, staff: 12, wall: '#e8d4ff', sign: '🏰' },
 ];
 const ROLES = {
@@ -99,9 +99,9 @@ function save() { S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.st
 
 /* runtime-only state */
 const R = { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
-            cands: [], unpaid: 0, jid: 1, ui: { tab: 'shop', plot: null }, passiveAcc: 0,
+            cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
             player: { x: 300, y: 175, tx: null, ty: null, carry: null, face: '🙋' } };
-const QX = 34, QY = 262;
+const QX = 30, QY = 325;
 
 /* ---------------------------  DERIVED  --------------------------- */
 const tier = () => TIERS[S.tier - 1];
@@ -179,15 +179,21 @@ function claimDaily() {
 }
 
 /* ---------------------------  SEATS  --------------------------- */
-function rebuildSeats() {
-  const old = R.seats; R.seats = [];
-  for (let i = 0; i < S.tables; i++) {
-    const tx = 170 + (i % 4) * 120, ty = 215 + Math.floor(i / 4) * 80;
-    [-26, 26].forEach((dx, k) => {
-      const prev = old[i * 2 + k];
-      R.seats.push({ x: tx + dx, y: ty + 10, tx, ty, cust: prev ? prev.cust : null });
-    });
+// Furniture kinds. Add a 'sofa' here later (more chairs = bigger groups).
+const FURN = { table4: { name: 'Table + 4 chairs', chairs: [[-24, -4], [24, -4], [-24, 26], [24, 26]] } };
+const tablePos = i => ({ tx: 170 + (i % 4) * 120, ty: 205 + Math.floor(i / 4) * 77 });
+function rebuildSeats() {            // only appends – existing seats keep their customers
+  for (let i = R.tables.length; i < S.tables; i++) {
+    const { tx, ty } = tablePos(i), t = { i, tx, ty, kind: 'table4', seats: [] };
+    FURN.table4.chairs.forEach(([dx, dy]) => { const st = { x: tx + dx, y: ty + dy, tx, ty, table: t, cust: null }; t.seats.push(st); R.seats.push(st); });
+    R.tables.push(t);
   }
+}
+// best table for a group of n: the one that wastes the fewest chairs
+function bestTable(n) {
+  let best = null, bs = 99;
+  R.tables.forEach(t => { const f = t.seats.filter(x => !x.cust).length; if (f >= n && f - n < bs) { bs = f - n; best = t; } });
+  return best;
 }
 
 /* ---------------------------  UTIL / FX  --------------------------- */
@@ -219,14 +225,16 @@ function rate(good) {
 
 /* ---------------------------  CUSTOMERS  --------------------------- */
 const FACES = ['🧑', '👩', '👨', '👧', '👦', '🧔', '👵', '🧓', '👱‍♀️', '🧑‍🦱'];
-const freeSeat = () => R.seats.find(s => !s.cust);
-
-function spawnCustomer() {
-  const items = unlockedItems(); if (!items.length) return;
-  if (R.custs.filter(c => c.state === 'queue').length >= 4) return;
-  const it = pick(items);
-  R.custs.push({ x: -24, y: 300, tx: QX, ty: QY, state: 'queue', item: it, face: pick(FACES), alive: true,
-                 pat: 75 * tier().pat, maxPat: 75 * tier().pat, seat: null, claimed: null, eat: 0 });
+function spawnGroup() {
+  const items = unlockedItems(); if (!items.length) return 0;
+  const n = pick([1, 1, 1, 2, 2, 2, 3, 3, 4]);
+  if (R.custs.filter(c => c.state === 'queue').length + n > 6) return 0;
+  const g = R.gid++;
+  for (let k = 0; k < n; k++) {
+    R.custs.push({ x: -24 - k * 20, y: 315, tx: QX, ty: QY, state: 'queue', group: g, item: pick(items), face: pick(FACES), alive: true,
+                   pat: 100 * tier().pat, maxPat: 100 * tier().pat, seat: null, claimed: null, eat: 0 });
+  }
+  return n;
 }
 function moveToward(e, tx, ty, sp, dt) {
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
@@ -240,9 +248,14 @@ function leave(c, angry) {
 }
 function updateCustomers(dt) {
   const queued = R.custs.filter(c => c.state === 'queue');
-  queued.forEach((c, i) => { c.tx = QX + i * 30; c.ty = QY; });
-  const seat = freeSeat();
-  if (seat && queued[0]) { const c = queued[0]; seat.cust = c; c.seat = seat; c.state = 'walkSeat'; c.tx = seat.x; c.ty = seat.y; }
+  queued.forEach((c, i) => { c.tx = QX + (i % 3) * 28; c.ty = QY + Math.floor(i / 3) * 28; });
+  for (const g of [...new Set(queued.map(c => c.group))]) {       // first group in line that fits a table sits down together
+    const members = queued.filter(c => c.group === g), t = bestTable(members.length);
+    if (!t) continue;
+    const free = t.seats.filter(x => !x.cust);
+    members.forEach((c, k) => { const st = free[k]; st.cust = c; c.seat = st; c.state = 'walkSeat'; c.tx = st.x; c.ty = st.y; });
+    break;
+  }
   R.custs.forEach(c => {
     switch (c.state) {
       case 'queue': moveToward(c, c.tx, c.ty, 80, dt); c.pat -= dt; break;
@@ -434,7 +447,7 @@ function update(dt) {
   R.spawnT -= dt;
   if (R.spawnT <= 0) {
     const f = tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
-    R.spawnT = rnd(3.5, 6) / f; spawnCustomer();
+    const n = spawnGroup(); R.spawnT = rnd(3.5, 6) * Math.max(1, n * 0.8) / f;
   }
   updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateEconomy(dt);
   S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
@@ -478,10 +491,13 @@ function draw() {
     q.filter(j => j.active).forEach((j, i) => bar(m.x, 66 - i * 6, 60, j.prog / j.item.time, '#37b24d'));
     if (q.length) { ctx.fillStyle = '#e03131'; ctx.beginPath(); ctx.arc(m.x + 40, 72, 9, 0, 7); ctx.fill(); txt(q.length, m.x + 40, 72, 11, '#fff'); }
   }
-  // tables
-  R.seats.forEach((s, i) => { if (i % 2 === 0) { ctx.fillStyle = '#c28b5a'; ctx.beginPath(); ctx.ellipse(s.tx, s.ty + 14, 26, 14, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#e8b887'; ctx.beginPath(); ctx.ellipse(s.tx, s.ty + 10, 26, 14, 0, 0, 7); ctx.fill(); } });
-  // empty tables slots hint
-  for (let i = S.tables; i < T.tables; i++) { const tx = 170 + (i % 4) * 120, ty = 215 + Math.floor(i / 4) * 80; ctx.strokeStyle = '#d9a37b88'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tx, ty + 10, 26, 14, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  // tables with 4 chairs
+  R.tables.forEach(t => {
+    t.seats.forEach(st => { ctx.fillStyle = '#9a6a3f'; ctx.beginPath(); ctx.arc(st.x, st.y + 4, 11, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#c28b5a'; ctx.beginPath(); ctx.ellipse(t.tx, t.ty + 15, 27, 17, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8b887'; ctx.beginPath(); ctx.ellipse(t.tx, t.ty + 12, 27, 17, 0, 0, 7); ctx.fill();
+  });
+  for (let i = S.tables; i < T.tables; i++) { const { tx, ty } = tablePos(i); ctx.strokeStyle = '#d9a37b88'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tx, ty + 12, 27, 17, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); txt('+ table', tx, ty + 12, 10, '#c9a07b'); }
   // ready items
   R.ready.forEach(r => emo(r.item.e, r.x, r.y, 22));
   // staff (non-waiters first)
@@ -607,11 +623,12 @@ function pShop() {
   let h = `<h3>🏗️ Your Shop</h3>`;
   const n = TIERS[S.tier];
   h += `<div class="card"><div class="ic">${tier().sign}</div><div class="tx"><b>${tier().name}</b>
-    <small>Tables ${S.tables}/${tier().tables} · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
+    <small>Tables ${S.tables}/${tier().tables} (4 chairs each = ${S.tables * 4} seats) · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
     ${btn('+ Table ' + $$(Math.round(60 * Math.pow(1.6, S.tables))), 'buyTable', undefined, Math.round(60 * Math.pow(1.6, S.tables)), S.tables >= tier().tables ? 'ghost' : '')}</div>`;
   if (n) h += `<div class="card ${S.level < n.lvl ? 'lock' : ''}"><div class="ic">${n.sign}</div><div class="tx"><b>Upgrade → ${n.name}</b>
     <small>Benefits: ${n.tables} tables · prices ×${n.price} · customers ×${n.rate} · more patience · ${n.staff} staff slots</small><small>Needs level ${n.lvl}</small></div>
     ${btn($$(n.cost), 'upTier', undefined, n.cost)}</div>`;
+  h += `<div class="card lock"><div class="ic">🛋️</div><div class="tx"><b>Sofa lounge — coming soon</b><small>Big comfy seating for larger groups of friends and families.</small></div></div>`;
   h += `<h3>⚙️ Machines</h3>`;
   for (const [k, m] of Object.entries(MACH)) {
     const l = S.mach[k];
