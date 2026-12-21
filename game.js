@@ -843,17 +843,17 @@ function draw() {
   // eye-catching pick-up display: spotlights, bobbing items
   R.ready.forEach((r, i) => {
     const bob = Math.sin(tm * 4 + i) * 1.5, pulse = 0.5 + 0.5 * Math.sin(tm * 5 + i);
-    ctx.fillStyle = `rgba(255,236,120,${0.25 + 0.25 * pulse})`; ctx.beginPath(); ctx.ellipse(r.x, r.y + 14, 16 + pulse * 2, 5 + pulse, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 13, 11, 3.4, 0, 0, 7); ctx.fill();
-    drawItem(r.item, r.x, r.y + bob, 27);
-    ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(tm * 3 + i)); txt('✦', r.x + 13, r.y - 10 + bob, 8, '#f59f00'); ctx.globalAlpha = 1;
+    ctx.fillStyle = `rgba(255,236,120,${0.25 + 0.25 * pulse})`; ctx.beginPath(); ctx.ellipse(r.x, r.y + 11, 12 + pulse * 2, 4 + pulse, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 10, 8.5, 2.8, 0, 0, 7); ctx.fill();
+    drawItem(r.item, r.x, r.y + bob, 21);
+    ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(tm * 3 + i)); txt('✦', r.x + 10, r.y - 8 + bob, 7, '#f59f00'); ctx.globalAlpha = 1;
   });
   // --- everything that stands up is depth-sorted by its y
   const Dr = [];
   R.tables.forEach(t => Dr.push({ y: t.ty + 12, f: () => drawTableTopGfx(ctx, t, tm) }));
   R.dirty.forEach(d => Dr.push({ y: d.seat.ty + 12.5, f: () => drawDirtyGfx(ctx, d.x, d.y, d.n, tm) }));
   R.custs.forEach(c => {
-    if (c.state === 'eating' && c.seat) { const st = c.seat; Dr.push({ y: st.ty + 12.4, f: () => drawItem(c.item, c.x + (st.tx - c.x) * 0.55, c.y + (st.ty + 12 - c.y) * 0.55 - 3, 17) }); }
+    if (c.state === 'eating' && c.seat) { const st = c.seat; Dr.push({ y: st.ty + 12.4, f: () => drawItem(c.item, c.x + (st.tx - c.x) * 0.55, c.y + (st.ty + 12 - c.y) * 0.55 - 3, 13) }); }
     Dr.push({ y: c.y, f: () => {
       gTrack(c);
       const sit = !!c.seat && ['needOrder', 'waiting', 'eating'].includes(c.state), r = c.pat / c.maxPat;
@@ -867,14 +867,14 @@ function draw() {
     Dr.push({ y: w.y, f: () => {
       gTrack(w);
       drawStaffOn(ctx, s, w.x, w.y, 0.95, { moving: w.moving, ph: w.ph, face: w.fc || 1, back: w.bk, carry: (w.load && w.load.length > 0) || !!w.trash, t: tm });
-      (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 4 + i * 11, w.y + 4 - i * 3, 17));
+      (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 4 + i * 9, w.y + 4 - i * 3, 13));
     } }); });
   { const P = R.player;
     Dr.push({ y: P.y, f: () => {
       gTrack(P); const pu = 1 + Math.sin(tm * 5) * 0.12;
       ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 25, 19 * pu, 7 * pu, 0, 0, 7); ctx.stroke();
       drawPerson(ctx, PLAYER_LOOK, P.x, P.y, { uni: 'player', moving: P.moving, ph: P.ph, face: P.fc || 1, back: P.bk, carry: !!P.carry || P.trash > 0, t: tm, mood: 'happy' });
-      if (P.carry) drawItem(P.carry.item, P.x + 4, P.y + 3, 20);
+      if (P.carry) drawItem(P.carry.item, P.x + 4, P.y + 3, 15);
     } }); }
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
@@ -889,8 +889,8 @@ function draw() {
     if (['queue', 'walkSeat', 'walkTake', 'needOrder', 'waiting'].includes(c.state)) bar(c.x, c.y - 30, 30, c.pat / c.maxPat, c.pat / c.maxPat > 0.5 ? '#37b24d' : c.pat / c.maxPat > 0.25 ? '#f59f00' : '#e03131');
     if (c.bst !== c.state) { c.bst = c.state; c.bt = tm; }
     const pp = Math.min(1, (tm - (c.bt || 0)) / 0.35), sc = pp < 1 ? 1 + 2.70158 * Math.pow(pp - 1, 3) + 1.70158 * Math.pow(pp - 1, 2) : 1;      // ease-out-back pop
-    if (c.state === 'needOrder') { drawBubble(ctx, c.x + 4, c.y - 52, 15 * sc, 1 + Math.sin(tm * 8) * 0.08); drawItem(c.item, c.x + 4, c.y - 52, 20 * sc); emo('🔔', c.x + 22, c.y - 66 + Math.sin(tm * 10) * 1.5, 12 * sc); }
-    if (c.state === 'waiting') { drawBubble(ctx, c.x + 4, c.y - 52, 13 * sc, 1); drawItem(c.item, c.x + 4, c.y - 52, 17 * sc); }
+    if (c.state === 'needOrder') { drawBubble(ctx, c.x + 4, c.y - 50, 10.5 * sc, 1 + Math.sin(tm * 8) * 0.08); drawItem(c.item, c.x + 4, c.y - 50, 14 * sc); emo('🔔', c.x + 16, c.y - 60 + Math.sin(tm * 10) * 1.5, 9 * sc); }
+    if (c.state === 'waiting') { drawBubble(ctx, c.x + 4, c.y - 50, 9 * sc, 1); drawItem(c.item, c.x + 4, c.y - 50, 12 * sc); }
   });
   // drive-in kiosk, cars, fertilizer lorry
   drawDriveWindow(ctx);
@@ -900,8 +900,8 @@ function draw() {
     drawCarGfx(ctx, c.x, c.y, c.col, c.driver, tm, c.left, !c.left && Math.abs(c.v || 0) < 14);
     if (!c.left) {
       bar(c.x, c.y - 40, 40, c.pat / 80, '#37b24d');
-      if (c.state === 'handover') { const f = Math.min(1, c.ht / 0.9); drawItem(c.item, 664 + (c.x - 20 - 664) * f, c.y - 4 - Math.sin(f * Math.PI) * 10, 20); }
-      else { drawBubble(ctx, c.x + 38, c.y - 18, 13, 1); drawItem(c.item, c.x + 38, c.y - 18, 16); if (c.ready) txt('✔', c.x + 38, c.y + 2, 12, '#2b8a3e'); }
+      if (c.state === 'handover') { const f = Math.min(1, c.ht / 0.9); drawItem(c.item, 664 + (c.x - 20 - 664) * f, c.y - 4 - Math.sin(f * Math.PI) * 10, 15); }
+      else { drawBubble(ctx, c.x + 36, c.y - 18, 9.5, 1); drawItem(c.item, c.x + 36, c.y - 18, 12); if (c.ready) txt('✔', c.x + 36, c.y + 0, 10, '#2b8a3e'); }
     }
   });
   if (R.truck) {
