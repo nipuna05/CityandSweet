@@ -453,7 +453,7 @@ const LOUNGE_LVL = 8, loungeMax = () => (S.tier >= 4 ? 2 : 1), loungeCost = () =
 const ROW_Y = [168, 344, 256];          // fill order: top row, bottom row, then the middle – keeps the room balanced
 const tablePos = i => ({ tx: 130 + (i % 4) * 125, ty: ROW_Y[Math.floor(i / 4)] });
 function rebuildSeats() {            // only appends – existing seats keep their customers
-  for (let i = R.tables.length; i < S.tables; i++) {
+  for (let i = R.tables.filter(t => !t.terrace).length; i < S.tables; i++) {   // (terrace lounges share the list – never count them as table slots)
     const { tx, ty } = tablePos(i), kind = S.lounge.includes(i) ? 'sofa' : 'table4', t = { i, tx, ty, kind, seats: [], crx: kind === 'sofa' ? 22 : 31, cry: kind === 'sofa' ? 7 : 20 };
     FURN[kind].chairs.forEach(([dx, dy]) => { const st = { x: tx + dx, y: ty + dy, tx, ty, table: t, cust: null }; t.seats.push(st); R.seats.push(st); });
     R.tables.push(t);
