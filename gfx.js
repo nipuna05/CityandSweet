@@ -203,6 +203,37 @@ function drawItemGfx(c, it, x, y, size = 24) {
     gE(c, 0, 6, 13, 5, '#fff', '#d9a37b', 1.2); gP(c, [[-13, 4], [13, 4], [10, 10], [-10, 10]], '#fff', '#d9a37b', 1.2);
     gFruit(c, 'banana', -6, -2, 3.2); gFruit(c, 'banana', 6, -2, 3.2);
     gScoop(c, -5, -3, 4.4, '#ffb3c6'); gScoop(c, 0, -5, 4.4, '#fff3c4'); gScoop(c, 5, -3, 4.4, '#8d5a36'); gCherry(c, 0, -10, 1.8);
+  } else if (id === 'lemon') {                                                        // sparkling lemonade
+    gL(c, 3, -5, 7, -17, '#74b816', 2.2);
+    gP(c, [[-8.5, -9], [8.5, -9], [7, 11], [-7, 11]], '#fff7b8cc', '#ffffffdd', 1.5);
+    gP(c, [[-7.7, -3], [7.7, -3], [7, 11], [-7, 11]], '#ffe566');
+    gR(c, -4, 0, 4.2, 4.2, '#ffffffaa'); gR(c, 1.5, 4, 4, 4, '#ffffff99'); gC(c, -3, 6, 1, '#ffffffbb'); gC(c, 4, -1, 1, '#ffffffbb'); gC(c, 0, 2, 0.8, '#ffffffbb');
+    gC(c, 8, -9, 5.2, '#ffe14d', '#c9a500'); gC(c, 8, -9, 3.4, '#fff3a3'); gL(c, 8, -12, 8, -6, '#ffe14d', 0.8); gL(c, 5, -9, 11, -9, '#ffe14d', 0.8);
+    gP(c, [[-5, -10], [-9, -15], [-2, -13]], '#2f9e44'); gP(c, [[-2, -10], [0, -16], [2, -11]], '#37b24d');
+  } else if (id === 'smoothie') {                                                      // berry smoothie
+    gL(c, 1, -7, 5, -19, '#e03131', 2.2); gL(c, 2.4, -11, 3.6, -14, '#fff', 2.3);
+    gP(c, [[-9, -9], [9, -9], [7, 12], [-7, 12]], '#ffffff88', '#ffffffee', 1.5);
+    gP(c, [[-8, -5], [8, -5], [6.6, 12], [-6.6, 12]], '#b5179e'); gP(c, [[-8, -5], [8, -5], [7.5, 1], [-7.5, 1]], '#ff6fb5');
+    gE(c, 0, -9, 9.6, 3, '#ffd6ec'); gC(c, -3, -10, 2.4, '#b5179e'); gC(c, 3, -10.5, 2.4, '#e03131'); gC(c, 0, -12, 2.2, '#4263eb');
+    gL(c, -5, -3, -4, 9, '#ffffff66', 1.2);
+  } else if (id === 'cheese') {                                                        // cheesecake slice
+    plate(); gP(c, [[-11, 8], [11, 8], [11, -1], [-11, -1]], '#ffe9b8', '#d9a95b', 1);
+    gR(c, -11, 4.5, 22, 3.5, '#d9a95b'); gP(c, [[-11, -1], [11, -1], [7, -6], [-7, -6]], '#fff6dc', '#d9a95b', 1);
+    gP(c, [[-8, -1], [8, -1], [6, -5.4], [-6, -5.4]], '#e8567a'); gC(c, -3, -3.6, 1.2, '#ffffff77'); gFruit(c, 'straw', 0, -8, 3.4); gC(c, 5, -6.4, 1.6, '#4263eb'); gC(c, -5, -6.2, 1.6, '#4263eb');
+  } else if (id === 'waffle') {                                                        // waffle with syrup
+    plate(); gR(c, -10, -5, 20, 14, '#e0a85a', '#b9792d'); c.strokeStyle = '#b9792d'; c.lineWidth = 1;
+    for (let i = -6; i <= 6; i += 4) { gL(c, i, -5, i, 9, '#b9792d', 0.9); } for (let j = -1; j <= 7; j += 4) gL(c, -10, j, 10, j, '#b9792d', 0.9);
+    gP(c, [[-10, -4], [-2, -5], [4, 2], [10, 3], [10, 9], [-10, 9]], '#8d4a12aa'); gR(c, -4, -9, 7, 4.6, '#fff0a8', '#e0c050'); gFruit(c, 'straw', 5, -6, 3.4); gC(c, -7, -5.6, 1.6, '#4263eb'); gC(c, 8, -3, 1.6, '#4263eb');
+  } else if (id === 'macaron') {                                                       // stack of macarons
+    gE(c, 0, 10, 13, 4.4, '#fff', '#d9a37b', 1);
+    [[-5, 6, '#ff8fab'], [5, 5, '#8ce99a'], [0, -1, '#b197fc']].forEach(([mx, my, col]) => {
+      gE(c, mx, my + 2.6, 7.2, 3, col, '#0002'); gR(c, mx - 6.6, my - 0.2, 13.2, 2.8, '#fffaf0'); gE(c, mx, my - 1, 7.2, 3.2, col, '#0002'); gC(c, mx - 2.4, my - 1.8, 1, '#ffffff88');
+    });
+  } else if (id === 'shake') {                                                         // milkshake with cream & cherry
+    gL(c, 2, -9, 7, -20, '#e03131', 2.2); gL(c, 3.6, -13, 5.2, -17, '#fff', 2.3);
+    gP(c, [[-9, -8], [9, -8], [7, 12], [-7, 12]], '#ffffff88', '#ffffffee', 1.5); gP(c, [[-8, -4], [8, -4], [6.6, 12], [-6.6, 12]], '#ffc9dc');
+    gL(c, -7, 0, 7, 2.5, '#8d4a12', 1.4); gL(c, -6.6, 6, 6.6, 8.5, '#8d4a12', 1.4);
+    gE(c, 0, -8, 9.6, 3, '#fff'); gE(c, 0, -11, 7, 3, '#fff6fa', '#0002'); gE(c, 0, -14, 4.4, 2.6, '#fff', '#0002'); gCherry(c, 0, -17, 1.9);
   } else if (id === 'espresso' || id === 'cappu' || id === 'mocha') {            // cup & saucer
     gE(c, 0, 10, 13, 4, '#fff', '#c9b79c', 1);
     gP(c, [[-8, -3], [8, -3], [6, 9], [-6, 9]], '#fff', '#c9b79c', 1.2); c.strokeStyle = '#c9b79c'; c.lineWidth = 1.8; c.beginPath(); c.arc(9, 2, 4, -1.3, 1.3); c.stroke();
@@ -306,6 +337,7 @@ function drawTableTopGfx(c, t, tm) {
   gE(c, t.tx, t.ty + 20, 27, 15, '#00000018');
   gR(c, t.tx - 3, t.ty + 16, 6, 10, '#8a5a2b');
   gE(c, t.tx, t.ty + 15, 28, 17, '#a9713f'); gE(c, t.tx, t.ty + 12, 28, 17, '#e8b887', '#c28b5a', 1.5); gE(c, t.tx - 6, t.ty + 8, 14, 7, '#ffffff33');
+  { const cl = ['#ffd6e0', '#d3f0d0', '#d6e4ff', '#fff3bf'][t.i % 4]; gE(c, t.tx, t.ty + 12, 22, 13, cl + 'dd', '#0001', 1); c.save(); c.beginPath(); c.ellipse(t.tx, t.ty + 12, 22, 13, 0, 0, TAU); c.clip(); c.strokeStyle = '#ffffff99'; c.lineWidth = 2; for (let i = -22; i <= 22; i += 7) { gL(c, t.tx + i, t.ty - 2, t.tx + i, t.ty + 26, '#ffffff77', 2); } for (let j = 0; j <= 24; j += 7) gL(c, t.tx - 24, t.ty + j, t.tx + 24, t.ty + j, '#ffffff66', 2); c.restore(); }
   gR(c, t.tx - 1, t.ty + 5, 2, 7, '#37b24d'); gC(c, t.tx, t.ty + 4, 3, ['#ff6b9d', '#ffd43b', '#74c0fc', '#da77f2'][t.i % 4]); gC(c, t.tx, t.ty + 4, 1, '#fff3');
   gR(c, t.tx + 8, t.ty + 12, 5, 4, '#fff'); gR(c, t.tx + 8, t.ty + 12, 5, 1.4, '#e03131');
 }
@@ -340,10 +372,33 @@ function drawShopBackdrop(c, T, tm) {
   // entrance door + rug
   gR(c, 0, 280, 10, 70, '#8a5a2b'); gR(c, 0, 284, 6, 62, '#d9a066'); gC(c, 7, 316, 1.6, '#ffe066');
   gR(c, 12, 296, 46, 38, '#c92a2a'); gR(c, 14, 298, 42, 34, '#e8567a'); for (let i = 0; i < 4; i++) gR(c, 18 + i * 10, 298, 4, 34, '#ffffff55'); gT(c, 'WELCOME', 35, 315, 7, '#fff');
+  // bunting garlands, framed pictures, hanging kitchen tools
+  gBunting(c, 128, 212, 6, 7, tm, 0); gBunting(c, 448, 518, 6, 6, tm, 3); gBunting(c, 574, 640, 6, 6, tm, 5);
+  gR(c, 14, 7, 18, 22, '#8a5a2b'); gR(c, 16, 9, 14, 18, '#fff3e0'); gC(c, 23, 16, 3.4, '#ff8fab'); gR(c, 19, 21, 8, 4, '#74c0fc');
+  gR(c, 38, 11, 20, 15, '#8a5a2b'); gR(c, 40, 13, 16, 11, '#e7f5ff'); gP(c, [[41, 23], [47, 16], [52, 21], [55, 23]], '#69db7c'); gC(c, 52, 16, 1.8, '#ffd43b');
+  [88, 184, 280].forEach((rx, n) => {
+    gR(c, rx - 16, 47, 32, 3, '#5b3a1e'); const sw = Math.sin(tm * 1.4 + n) * 0.6;
+    gL(c, rx - 10, 50, rx - 10 + sw, 60, '#777', 1); gC(c, rx - 10 + sw, 66, 6, '#fff', '#666'); gC(c, rx - 10 + sw, 66, 3.4, '#e9ecef', '#aaa');                                       // whisk
+    gL(c, rx + sw, 50, rx + sw, 74, '#8a5a2b', 2); gE(c, rx + sw, 77, 4.6, 3.2, '#9aa1ab', '#555');                                                                                // ladle
+    gL(c, rx + 10 + sw, 50, rx + 10 + sw, 62, '#555', 1.4); gC(c, rx + 10 + sw, 70, 7, '#3b3b46', '#222'); gC(c, rx + 10 + sw, 70, 4.6, '#55555f');                                // pan
+  });
+  // entrance runner carpet + sandwich-board sign
+  gR(c, 58, 304, 330, 18, '#e8567a22'); gR(c, 58, 306, 330, 14, '#e8567a88'); gR(c, 58, 306, 330, 2, '#ffd43b'); gR(c, 58, 318, 330, 2, '#ffd43b');
+  for (let i = 0; i < 28; i++) gR(c, 62 + i * 12, 311, 6, 3, '#ffffff66');
+  for (let i = 0; i < 40; i++) { gL(c, 58, 304 + i * 0.45, 54, 304 + i * 0.45, '#ffd43b', 0.8); }
+  c.save(); c.translate(470, 0);
+  gP(c, [[84, 366], [104, 366], [109, 396], [79, 396]], '#8a5a2b'); gP(c, [[86, 369], [102, 369], [106, 393], [82, 393]], '#2f4a3a'); gT(c, 'FRESH', 94, 376, 6.5, '#ffe8a3'); gT(c, 'TODAY!', 94, 385, 6.5, '#ffe8a3'); gC(c, 94, 391, 1.6, '#ff8fab');
+  c.restore();
   // plants
   drawPlantGfx(c, 24, 152, 1, tm); drawPlantGfx(c, 618, 152, 1, tm); drawPlantGfx(c, 618, 380, 0.9, tm); drawPlantGfx(c, 70, 384, 0.8, tm);
   // upper-tier flair: hanging lamps over every table column
   if (T.tables >= 6) for (const lx of [130, 255, 380, 505]) { gL(c, lx, 134, lx, 146, '#555', 1); gP(c, [[lx - 6, 154], [lx + 6, 154], [lx + 3, 146], [lx - 3, 146]], '#ffd43b', '#b8860b'); gE(c, lx, 156, 7, 2.5, '#fff3a3aa'); }
+}
+function gBunting(c, x1, x2, y, sag, tm, off) {
+  const n = Math.max(3, Math.round((x2 - x1) / 12)), cols = ['#ff6b9d', '#ffd43b', '#74c0fc', '#69db7c', '#da77f2'];
+  c.strokeStyle = '#8a6a50'; c.lineWidth = 1; c.beginPath(); c.moveTo(x1, y);
+  for (let i = 1; i <= 20; i++) { const t = i / 20; c.lineTo(x1 + (x2 - x1) * t, y + sag * 4 * t * (1 - t)); } c.stroke();
+  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, px = x1 + (x2 - x1) * t, py = y + sag * 4 * t * (1 - t), sw = Math.sin(tm * 2 + i + off) * 1.2; gP(c, [[px - 4, py], [px + 4, py], [px + sw, py + 9]], cols[(i + off) % cols.length], '#0002'); }
 }
 function drawMenuBoard(c, entries, title) {
   gR(c, 366, 46, 86, 72, '#5b3a1e'); gR(c, 369, 49, 80, 66, '#2f4a3a'); gT(c, title || "TODAY'S MENU", 409, 56, 7.5, '#ffe8a3');
@@ -353,6 +408,7 @@ function drawTakeCounter(c, on, tm) {
   gR(c, 586, 266, 52, 22, on ? '#b5835a' : '#b9b0a8'); gR(c, 584, 262, 56, 6, on ? '#e0b184' : '#d9d2cc');
   for (let i = 0; i < 7; i++) gR(c, 584 + i * 8, 246, 8, 12, i % 2 ? '#fff' : '#ff6b9d'); gP(c, [[584, 258], [640, 258], [640, 262], [584, 262]], '#e8567a');
   gE(c, 611, 262, 6, 2.5, '#00000022'); gR(c, 604, 252, 14, 10, '#f1b36b'); gR(c, 606, 248, 10, 5, '#d9944a'); gL(c, 607, 250, 615, 250, '#fff', 1);
+  gE(c, 627, 261, 7, 2.2, '#e9ecef', '#0002'); gP(c, [[620, 261], [634, 261], [632, 253], [622, 253]], '#ffc9dc'); c.beginPath(); c.arc(627, 258, 7.4, Math.PI, TAU); c.fillStyle = '#dff3ff88'; c.fill(); c.strokeStyle = '#a5d8ffcc'; c.lineWidth = 1; c.stroke(); gC(c, 627, 250, 1.2, '#a5d8ff');
   gT(c, on ? 'TAKE-AWAY' : 'CLOSED', 611, 296, 9, '#8a5a2b');
 }
 function drawDriveWindow(c, owned, on) {

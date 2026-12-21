@@ -22,6 +22,12 @@ const ITEMS = [
   { id: 'candy',  name: 'Rainbow Candy',        e: '🍬', m: 'candy',  cat: 'sweet', lvl: 9,  price: 38, time: 7,  xp: 11 },
   { id: 'sundae', name: 'Ice Cream Sundae',     e: '🍨', m: 'candy',  cat: 'sweet', lvl: 11, price: 55, time: 9,  xp: 15 },
   { id: 'split',  name: 'Banana Split',         e: '🍧', m: 'candy',  cat: 'sweet', lvl: 13, price: 72, time: 11, xp: 20 },
+  { id: 'lemon',  name: 'Sparkling Lemonade',   e: '🍋', m: 'juicer', cat: 'juice', lvl: 2,  price: 12, time: 4,  xp: 3 },
+  { id: 'smoothie', name: 'Berry Smoothie',     e: '🥤', m: 'juicer', cat: 'juice', lvl: 9,  price: 52, time: 9,  xp: 12 },
+  { id: 'cheese', name: 'Strawberry Cheesecake',e: '🍰', m: 'oven',   cat: 'cake',  lvl: 8,  price: 48, time: 10, xp: 12 },
+  { id: 'waffle', name: 'Waffle & Syrup',       e: '🧇', m: 'oven',   cat: 'cake',  lvl: 10, price: 54, time: 9,  xp: 14 },
+  { id: 'macaron',name: 'Macarons',             e: '🍪', m: 'oven',   cat: 'cake',  lvl: 12, price: 66, time: 8,  xp: 17 },
+  { id: 'shake',  name: 'Milkshake',            e: '🥛', m: 'candy',  cat: 'sweet', lvl: 10, price: 50, time: 8,  xp: 13 },
   { id: 'espresso', name: 'Espresso',           e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 34, time: 5,  xp: 10 },
   { id: 'iced',   name: 'Iced Coffee',          e: '🧋', m: 'coffee', cat: 'coffee', lvl: 11, price: 42, time: 6,  xp: 12 },
   { id: 'cappu',  name: 'Cappuccino',           e: '☕', m: 'coffee', cat: 'coffee', lvl: 12, price: 52, time: 8,  xp: 14 },
@@ -31,6 +37,7 @@ const ITEMS = [
 const TOD = {
   orange: [3, 3, 1], apple: [3, 2, 1], vanilla: [2, 2, 2], salad: [3, 3, 1], choco: [1, 2, 3], mixed: [2, 3, 2], berry: [1, 2, 3], saladic: [2, 2, 2],
   donut: [3, 2, 2], candy: [1, 2, 3], sundae: [0.5, 3, 3], split: [0.5, 2, 3], espresso: [4, 2, 1], iced: [1, 4, 2], cappu: [4, 2, 2], mocha: [2, 2, 4],
+  lemon: [2, 4, 2], smoothie: [4, 3, 1], cheese: [1, 2, 4], waffle: [4, 3, 2], macaron: [2, 3, 4], shake: [1, 4, 3],
 };
 const PERIODS = [{ n: 'Breakfast', t: 'BREAKFAST', e: '🌅' }, { n: 'Lunch & afternoon', t: 'LUNCH', e: '☀️' }, { n: 'Evening treats', t: 'EVENING', e: '🌇' }];
 const OPEN_H = 6, CLOSE_H = 22, TAKE_CLOSE_H = 24;      // dining room & drive-in close at 22:00, the take-away counter stays open until midnight
@@ -83,8 +90,8 @@ const BUILD = {
 const GOODS = {
   fruit:  { name: 'Fresh fruit',      e: '🍎', for: i => i.cat === 'juice',                          d: 'juice & fruit-salad orders' },
   dough:  { name: 'Fresh dough',      e: '🥐', for: i => i.cat === 'cake',                           d: 'cake & cupcake orders' },
-  sugar:  { name: 'Sweet mix',        e: '🍭', for: i => i.cat === 'sweet' && !['sundae', 'split'].includes(i.id), d: 'donut & candy orders' },
-  cream:  { name: 'Ice-cream mix',    e: '🍦', for: i => ['sundae', 'split', 'saladic'].includes(i.id), d: 'sundae, split & salad + ice cream' },
+  sugar:  { name: 'Sweet mix',        e: '🍭', for: i => i.cat === 'sweet' && !['sundae', 'split', 'shake'].includes(i.id), d: 'donut & candy orders' },
+  cream:  { name: 'Ice-cream mix',    e: '🍦', for: i => ['sundae', 'split', 'saladic', 'shake'].includes(i.id), d: 'sundae, split, milkshake & salad + ice cream' },
   special:{ name: "Chef's specials",  e: '🍲', for: i => true,                                        d: 'any order (used when no matching goods)' },
 };
 const MAKES = { farm: 'fruit', bakery: 'dough', candyf: 'sugar', icecafe: 'cream', resto: 'special', recycle: 'fert' };
@@ -993,6 +1000,7 @@ function draw() {
   }
   drawParticles(tm);
   drawAmbient(tm);
+  drawSunlight(tm);
   drawSkyTint();
   if (ctx.createRadialGradient) {                                          // soft vignette
     const g = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.45, W * 0.45, H * 0.5, W * 0.75);
@@ -1016,6 +1024,12 @@ function drawAmbient(tm) {
     const x = 690 + ((tm * (20 + i * 9) + i * 140) % 260) - 130 * 0, y = 60 + i * 150 + Math.sin(tm * 2 + i) * 8, w = Math.sin(tm * 11 + i) * 4;
     ctx.strokeStyle = '#4a3340'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 6, y - w); ctx.quadraticCurveTo(x - 2, y - 4 + w, x, y); ctx.quadraticCurveTo(x + 2, y - 4 + w, x + 6, y - w); ctx.stroke();
   }
+}
+function drawSunlight(tm) {                                       // light beams through the two windows (daytime only)
+  const h = hourNow(); if (h < 7.5 || h >= 17.5) return;
+  const a = 0.09 + 0.05 * Math.sin((h - 7.5) / 10 * Math.PI), sh = (h - 12.5) * 9;
+  ctx.fillStyle = `rgba(255,245,200,${a.toFixed(3)})`;
+  [[70, 52], [520, 52]].forEach(([wx, ww]) => { ctx.beginPath(); ctx.moveTo(wx, 134); ctx.lineTo(wx + ww, 134); ctx.lineTo(wx + ww + 70 + sh, 330); ctx.lineTo(wx + 50 + sh, 330); ctx.closePath(); ctx.fill(); });
 }
 /* wall clock + day/night tint */
 function drawWallClock(x, y, r, tm) {
