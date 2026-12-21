@@ -1073,7 +1073,14 @@ function draw() {
 }
 
 /* life in the scene: butterflies over the garden, drifting cloud shadows, birds */
+function drawSeasonFx(tm) {                                         // snow, petals or bats – whatever suits the real-world season
+  const sp = seasonNow(); if (!sp) return;
+  if (sp === 'xmas') { ctx.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 46; i++) { const x = ((i * 97) % 800) + Math.sin(tm * 0.8 + i) * 12, y = (tm * (18 + (i % 5) * 5) + i * 53) % 520 - 10; ctx.beginPath(); ctx.arc((x + 800) % 800, y, 1 + (i % 3) * 0.5, 0, TAU); ctx.fill(); } }
+  else if (sp === 'spring') { for (let i = 0; i < 18; i++) { const x = ((i * 131) % 800) + Math.sin(tm * 0.9 + i) * 18, y = (tm * (14 + (i % 4) * 4) + i * 71) % 520 - 10; ctx.fillStyle = i % 2 ? '#ffc9dc' : '#ffb3cd'; ctx.beginPath(); ctx.ellipse((x + 800) % 800, y, 2.6, 1.6, tm + i, 0, TAU); ctx.fill(); } }
+  else if (sp === 'halloween') { for (let i = 0; i < 2; i++) { const x = ((tm * (40 + i * 16) + i * 300) % 900) - 50, y = 58 + i * 120 + Math.sin(tm * 3 + i) * 10, w = Math.sin(tm * 14 + i) * 4; ctx.fillStyle = '#2b2230'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 7, y - 6 + w, x - 12, y + 1); ctx.quadraticCurveTo(x - 8, y - 1, x - 5, y + 3); ctx.quadraticCurveTo(x, y + 1, x + 5, y + 3); ctx.quadraticCurveTo(x + 8, y - 1, x + 12, y + 1); ctx.quadraticCurveTo(x + 7, y - 6 + w, x, y); ctx.fill(); } }
+}
 function drawAmbient(tm) {
+  drawSeasonFx(tm);
   const h = hourNow(), day = h >= 6.5 && h < 18.5 && isOpen() || (!isOpen() && h < 18);
   if (!day) return;
   ctx.fillStyle = 'rgba(40,50,90,0.045)';
