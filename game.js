@@ -60,8 +60,13 @@ const TRAITS = {
   efficient: { name: 'Thrifty',    d: '-15% wage' },
   none:      { name: 'Steady',     d: '' },
 };
-const NAMES_F = ['Mia', 'Sara', 'Aiko', 'Priya', 'Zoe', 'Luna', 'Hana', 'Chloe', 'Maya', 'Nadia', 'Sanduni'];
-const NAMES_M = ['Kasun', 'Nimal', 'Ken', 'Leo', 'Omar', 'Ravi', 'Tom', 'Ben', 'Dilan', 'Kamal', 'Jack'];
+const NAMES_F = ['Mia', 'Sara', 'Aiko', 'Priya', 'Zoe', 'Luna', 'Hana', 'Chloe', 'Maya', 'Nadia', 'Sanduni', 'Emma', 'Olivia', 'Sofia', 'Amara', 'Yuki', 'Mei', 'Lina', 'Fatima', 'Isla', 'Nethmi', 'Kavya', 'Anya', 'Elena', 'Rosa', 'Tara', 'Dina', 'Ivy', 'Nora', 'Sakura', 'Thilini', 'Hiruni', 'Leila', 'Jade', 'Ruby', 'Camila', 'Ayesha', 'Freya', 'Bella', 'Kiara'];
+const NAMES_M = ['Kasun', 'Nimal', 'Ken', 'Leo', 'Omar', 'Ravi', 'Tom', 'Ben', 'Dilan', 'Kamal', 'Jack', 'Liam', 'Noah', 'Ethan', 'Hiro', 'Kenji', 'Arjun', 'Sunil', 'Mateo', 'Luca', 'Ali', 'Yusuf', 'Chamara', 'Isuru', 'Rohan', 'Dev', 'Marco', 'Felix', 'Oscar', 'Sam', 'Theo', 'Pablo', 'Amir', 'Kai', 'Nuwan', 'Tharindu', 'Ryan', 'Hugo', 'Zain', 'Max'];
+const usedNames = () => new Set([...S.staff.map(x => x.name), ...(R.cands || []).map(c => c.name)]);
+function freshName(g) {                                   // a name nobody on the team or in the candidate list has yet
+  const all = g === 'f' ? NAMES_F : NAMES_M, used = usedNames(), free = all.filter(n => !used.has(n));
+  return pick(free.length ? free : all.map(n => n + ' ' + pick(['A.', 'B.', 'C.', 'D.', 'K.', 'M.', 'S.', 'T.'])));
+}
 const isFemale = s => s.g ? s.g === 'f' : NAMES_F.includes(s.name);       // works for staff and candidates
 const ROLE_EMO = { waiter: ['🤵‍♂️', '🤵‍♀️'], chef: ['👨‍🍳', '👩‍🍳'], cashier: ['💁‍♂️', '💁‍♀️'], packer: ['🧑', '👩'], cleaner: ['🧑', '👩'] };
 const roleEmoji = s => ROLE_EMO[s.role][isFemale(s) ? 1 : 0];
@@ -1000,12 +1005,13 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 /* ---------------------------  ACTIONS  --------------------------- */
 function spend(c) { if (S.money < c) { toast('Not enough money 💸', 'bad'); return false; } S.money -= c; return true; }
 function genCands() {
-  R.cands = Array.from({ length: 3 }, () => {
+  R.cands = [];
+  for (let n = 0; n < 3; n++) R.cands.push((() => {
     const role = pick(['waiter', 'waiter', 'chef', 'cashier', 'packer'].filter(roleOpen));
     const trait = pick(['fast', 'friendly', 'efficient', 'none', 'none']);
     const g = Math.random() < 0.5 ? 'f' : 'm';
-    return { role, trait, g, name: pick(g === 'f' ? NAMES_F : NAMES_M), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
-  });
+    return { role, trait, g, name: freshName(g), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
+  })());
 }
 const A = {
   tab: k => { R.ui.tab = k; R.ui.plot = null; R.ui.fire = false; },
@@ -1018,7 +1024,7 @@ const A = {
     if (role !== 'cleaner' || S.level < CLEANER_LVL) return;
     if (staffBy('cleaner').length >= 2) return toast('You already have 2 cleaners', 'bad');
     if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad');
-    if (spend(ROLES.cleaner.hire)) { const g = Math.random() < 0.5 ? 'f' : 'm'; const nm = pick(g === 'f' ? NAMES_F : NAMES_M); S.staff.push({ id: S.nextId++, role: 'cleaner', name: nm, g, lvl: 1, trait: 'none', served: 0 }); toast(`🧹 ${nm} hired as Cleaner – waiters will now only take orders & serve food`, 'good'); }
+    if (spend(ROLES.cleaner.hire)) { const g = Math.random() < 0.5 ? 'f' : 'm'; const nm = freshName(g); S.staff.push({ id: S.nextId++, role: 'cleaner', name: nm, g, lvl: 1, trait: 'none', served: 0 }); toast(`🧹 ${nm} hired as Cleaner – waiters will now only take orders & serve food`, 'good'); }
   },
   hire: i => { const c = R.cands[i]; if (!c) return; if (!roleOpen(c.role)) { genCands(); return toast('That role is not unlocked yet', 'bad'); } if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
   upTray: id => { const s = S.staff.find(x => x.id == id); if (s && (s.tray || 0) < 3 && spend(trayCost(s))) { s.tray = (s.tray || 0) + 1; toast(`🍽️ ${s.name} can now carry ${trayCap(s)} orders per trip`, 'good'); } },
