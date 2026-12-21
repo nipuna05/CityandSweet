@@ -46,7 +46,12 @@ const TRAITS = {
   efficient: { name: 'Thrifty',    d: '-15% wage' },
   none:      { name: 'Steady',     d: '' },
 };
-const NAMES = ['Mia','Kasun','Nimal','Sara','Ken','Aiko','Leo','Priya','Omar','Zoe','Ravi','Luna','Tom','Hana','Ben','Chloe','Dilan','Maya'];
+const NAMES_F = ['Mia', 'Sara', 'Aiko', 'Priya', 'Zoe', 'Luna', 'Hana', 'Chloe', 'Maya', 'Nadia', 'Sanduni'];
+const NAMES_M = ['Kasun', 'Nimal', 'Ken', 'Leo', 'Omar', 'Ravi', 'Tom', 'Ben', 'Dilan', 'Kamal', 'Jack'];
+const isFemale = s => s.g ? s.g === 'f' : NAMES_F.includes(s.name);       // works for staff and candidates
+const ROLE_EMO = { waiter: ['🤵‍♂️', '🤵‍♀️'], chef: ['👨‍🍳', '👩‍🍳'], cashier: ['💁‍♂️', '💁‍♀️'] };
+const roleEmoji = s => ROLE_EMO[s.role][isFemale(s) ? 1 : 0];
+const roleName = s => s.role === 'waiter' ? (isFemale(s) ? 'Waitress' : 'Waiter') : ROLES[s.role].name;
 const BUILD = {
   farm:    { name: 'Fruit Farm',       e: '🌾', cost: 800,  inc: 0.8, lvl: 5,  perk: 'juice', pv: 0.04, d: 'Juice prices +4%/lvl' },
   bakery:  { name: 'Bakery Factory',   e: '🏭', cost: 1200, inc: 1.2, lvl: 5,  perk: 'cake',  pv: 0.04, d: 'Cake prices +4%/lvl' },
@@ -77,7 +82,7 @@ function freshState() {
     money: 120, xp: 0, level: 1, rating: 4.0, earned: 0, served: 0,
     tier: 1, tables: 2,
     mach: { juicer: 1, oven: 0, candy: 0 },
-    staff: [{ id: 1, role: 'waiter', name: 'Mia', lvl: 1, trait: 'none', served: 0 }],
+    staff: [{ id: 1, role: 'waiter', name: 'Mia', g: 'f', lvl: 1, trait: 'none', served: 0 }],
     nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 },
     bin: { owned: false, lvl: 1, waste: 0, fert: 0, auto: true, sold: 0 },
@@ -566,7 +571,7 @@ function draw() {
   // ready items
   R.ready.forEach(r => drawItem(r.item, r.x, r.y, 26));
   // staff (non-waiters first)
-  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 16 + i * 12, w.y - 12 - i * 4, 18)); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
+  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(roleEmoji(s), w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 16 + i * 12, w.y - 12 - i * 4, 18)); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
   // you
   { const P = R.player, pu = 1 + Math.sin(tm * 5) * 0.12;
     ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 20 * pu, 9 * pu, 0, 0, 7); ctx.stroke();
@@ -632,7 +637,8 @@ function genCands() {
   R.cands = Array.from({ length: 3 }, () => {
     const role = pick(['waiter', 'waiter', 'chef', 'cashier']);
     const trait = pick(['fast', 'friendly', 'efficient', 'none', 'none']);
-    return { role, trait, name: pick(NAMES), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
+    const g = Math.random() < 0.5 ? 'f' : 'm';
+    return { role, trait, g, name: pick(g === 'f' ? NAMES_F : NAMES_M), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
   });
 }
 const A = {
@@ -641,7 +647,7 @@ const A = {
   buyMach: k => { if (S.level < MACH[k].unlock) return; if (spend(MACH[k].cost)) { S.mach[k] = 1; toast(`${MACH[k].name} installed!`, 'good'); } },
   buyTable: () => { if (S.tables >= tier().tables) return toast('Upgrade the shop for more space first', 'bad'); if (spend(60 * Math.pow(1.6, S.tables))) { S.tables++; rebuildSeats(); } },
   upTier: () => { const n = TIERS[S.tier]; if (!n) return; if (S.level < n.lvl) return toast('Reach level ' + n.lvl, 'bad'); if (spend(n.cost)) { S.tier++; toast(`🏗️ Shop upgraded to ${n.name}!`, 'lv'); } },
-  hire: i => { const c = R.cands[i]; if (!c) return; if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${ROLES[c.role].name}`, 'good'); } },
+  hire: i => { const c = R.cands[i]; if (!c) return; if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
   upTray: id => { const s = S.staff.find(x => x.id == id); if (s && (s.tray || 0) < 3 && spend(trayCost(s))) { s.tray = (s.tray || 0) + 1; toast(`🍽️ ${s.name} can now carry ${trayCap(s)} orders per trip`, 'good'); } },
   upStaff: id => { const s = S.staff.find(x => x.id == id); if (s && s.lvl < 8 && spend(upCost(s))) { s.lvl++; toast(`${s.name} is now level ${s.lvl}`, 'good'); } },
   fire: id => { const s = S.staff.find(x => x.id == id); if (s && confirm(`Fire ${s.name}?`)) { S.staff = S.staff.filter(x => x !== s); } },
@@ -724,13 +730,13 @@ function pStaff() {
   const wt = wageTotal();
   let h = `<h3>👥 Team (${S.staff.length}/${tier().staff})</h3><small>Payday in ${Math.ceil(R.payT)}s · total wages <b>${$$(wt)}</b> (pace ${Math.round(S.pace * 100)}% → wages ×${(S.pace * S.pace).toFixed(2)})</small>`;
   S.staff.forEach(s => {
-    h += `<div class="card"><div class="ic">${ROLES[s.role].e}</div><div class="tx"><b>${s.name}</b> · ${ROLES[s.role].name} L${s.lvl}
+    h += `<div class="card"><div class="ic">${roleEmoji(s)}</div><div class="tx"><b>${s.name}</b> · ${roleName(s)} L${s.lvl}
       <small>${ROLES[s.role].desc}${s.trait !== 'none' ? ' · ' + TRAITS[s.trait].name + ' (' + TRAITS[s.trait].d + ')' : ''}</small>
       <small>Wage ${$$(wage(s))}/payday · served ${s.served}</small>${s.role === 'waiter' ? `<small>🍽️ Tray: takes &amp; carries <b>${trayCap(s)}</b> order(s) per trip</small>` : ''}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${s.lvl < 8 ? btn('⬆ ' + $$(upCost(s)), 'upStaff', s.id, upCost(s), 'sm') : '<span class="pill">MAX</span>'}${s.role === 'waiter' ? ((s.tray || 0) < 3 ? btn('🍽️ Tray ' + $$(trayCost(s)), 'upTray', s.id, trayCost(s), 'sm blue') : '<span class="pill">TRAY MAX</span>') : ''}${btn('Fire', 'fire', s.id, undefined, 'sm red')}</div></div>`;
   });
   h += `<h3>🧾 Candidates ${btn('🔄 $15', 'refresh', undefined, 15, 'sm ghost')}</h3>`;
-  R.cands.forEach((c, i) => { h += `<div class="card"><div class="ic">${ROLES[c.role].e}</div><div class="tx"><b>${c.name}</b> · ${ROLES[c.role].name}<small>${ROLES[c.role].desc}</small><small>${c.trait !== 'none' ? TRAITS[c.trait].name + ' – ' + TRAITS[c.trait].d : 'Steady worker'}</small></div>${btn('Hire ' + $$(c.cost), 'hire', i, c.cost)}</div>`; });
+  R.cands.forEach((c, i) => { h += `<div class="card"><div class="ic">${roleEmoji(c)}</div><div class="tx"><b>${c.name}</b> · ${roleName(c)}<small>${ROLES[c.role].desc}</small><small>${c.trait !== 'none' ? TRAITS[c.trait].name + ' – ' + TRAITS[c.trait].d : 'Steady worker'}</small></div>${btn('Hire ' + $$(c.cost), 'hire', i, c.cost)}</div>`; });
   return h;
 }
 function pSvc() {
