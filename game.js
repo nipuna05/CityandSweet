@@ -32,12 +32,32 @@ const ITEMS = [
   { id: 'iced',   name: 'Iced Coffee',          e: '🧋', m: 'coffee', cat: 'coffee', lvl: 11, price: 42, time: 6,  xp: 12 },
   { id: 'cappu',  name: 'Cappuccino',           e: '☕', m: 'coffee', cat: 'coffee', lvl: 12, price: 52, time: 8,  xp: 14 },
   { id: 'mocha',  name: 'Choco Mocha',          e: '☕', m: 'coffee', cat: 'coffee', lvl: 14, price: 64, time: 9,  xp: 17 },
+  // ---- local specialties: sold only in the shop of that city (and they sell ~1.8x as often as the standard menu) ----
+  { id: 'coco',    city: 'berry', name: 'Coconut Water',        e: '🥥', m: 'juicer', cat: 'juice',  lvl: 3,  price: 24, time: 5,  xp: 5 },
+  { id: 'tart',    city: 'berry', name: 'Pineapple Tart',       e: '🥧', m: 'oven',   cat: 'cake',   lvl: 4,  price: 34, time: 9,  xp: 8 },
+  { id: 'lolly',   city: 'berry', name: 'Rainbow Ice Lolly',    e: '🍦', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 36, time: 6,  xp: 9 },
+  { id: 'cocof',   city: 'berry', name: 'Coconut Latte',        e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 48, time: 7,  xp: 11 },
+  { id: 'ramune',  city: 'tokyo', name: 'Ramune Soda',          e: '🍾', m: 'juicer', cat: 'juice',  lvl: 3,  price: 22, time: 4,  xp: 4 },
+  { id: 'taiyaki', city: 'tokyo', name: 'Taiyaki',              e: '🐟', m: 'oven',   cat: 'cake',   lvl: 4,  price: 36, time: 8,  xp: 8 },
+  { id: 'dango',   city: 'tokyo', name: 'Hanami Dango',         e: '🍡', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 40, time: 7,  xp: 10 },
+  { id: 'matcha',  city: 'tokyo', name: 'Matcha Latte',         e: '🍵', m: 'coffee', cat: 'coffee', lvl: 10, price: 50, time: 6,  xp: 11 },
+  { id: 'citron',  city: 'paris', name: 'Citron Pressé',        e: '🍋', m: 'juicer', cat: 'juice',  lvl: 3,  price: 24, time: 5,  xp: 5 },
+  { id: 'croissant',city: 'paris', name: 'Butter Croissant',    e: '🥐', m: 'oven',   cat: 'cake',   lvl: 3,  price: 30, time: 7,  xp: 7 },
+  { id: 'crepe',   city: 'paris', name: 'Crêpe Suzette',        e: '🥞', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 46, time: 8,  xp: 11 },
+  { id: 'aulait',  city: 'paris', name: 'Café au Lait',         e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 48, time: 7,  xp: 11 },
+  { id: 'icedtea', city: 'ny',    name: 'Peach Iced Tea',       e: '🧋', m: 'juicer', cat: 'juice',  lvl: 3,  price: 22, time: 4,  xp: 4 },
+  { id: 'pretzel', city: 'ny',    name: 'Soft Pretzel',         e: '🥨', m: 'oven',   cat: 'cake',   lvl: 4,  price: 28, time: 7,  xp: 7 },
+  { id: 'cookie',  city: 'ny',    name: 'Giant Cookie',         e: '🍪', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 38, time: 6,  xp: 9 },
+  { id: 'drip',    city: 'ny',    name: 'Drip Coffee',          e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 36, time: 4,  xp: 7 },
 ];
+const CITY_MENU = id => ITEMS.filter(i => i.city === id);
 /* What people feel like at different times of day: [breakfast 6-11, lunch/afternoon 11-16, evening 16-22] */
 const TOD = {
   orange: [3, 3, 1], apple: [3, 2, 1], vanilla: [2, 2, 2], salad: [3, 3, 1], choco: [1, 2, 3], mixed: [2, 3, 2], berry: [1, 2, 3], saladic: [2, 2, 2],
   donut: [3, 2, 2], candy: [1, 2, 3], sundae: [0.5, 3, 3], split: [0.5, 2, 3], espresso: [4, 2, 1], iced: [1, 4, 2], cappu: [4, 2, 2], mocha: [2, 2, 4],
   lemon: [2, 4, 2], smoothie: [4, 3, 1], cheese: [1, 2, 4], waffle: [4, 3, 2], macaron: [2, 3, 4], shake: [1, 4, 3],
+  coco: [2, 4, 2], tart: [2, 3, 3], lolly: [1, 4, 3], cocof: [4, 2, 2], ramune: [2, 4, 3], taiyaki: [2, 3, 3], dango: [1, 3, 4], matcha: [4, 2, 2],
+  citron: [3, 4, 2], croissant: [4, 3, 1], crepe: [2, 3, 4], aulait: [4, 2, 2], icedtea: [2, 4, 3], pretzel: [3, 3, 2], cookie: [2, 3, 4], drip: [4, 3, 2],
 };
 const PERIODS = [{ n: 'Breakfast', t: 'BREAKFAST', e: '🌅' }, { n: 'Lunch & afternoon', t: 'LUNCH', e: '☀️' }, { n: 'Evening treats', t: 'EVENING', e: '🌇' }];
 const OPEN_H = 6, CLOSE_H = 22, TAKE_CLOSE_H = 24;      // the dining room closes at 22:00; the take-away counter AND the drive-in stay open until midnight
@@ -175,9 +195,15 @@ const tier = () => TIERS[S.tier - 1];
 const cityNow = () => CITIES.find(c => c.id === S.at) || CITIES[0];
 /* One shop = these keys. Money, level, xp, goals, city buildings and decorations are shared by all shops. */
 const SHOP_KEYS = ['tier', 'tables', 'lounge', 'mach', 'clock', 'day', 'open', 'goods', 'staff', 'nextId', 'drive', 'bin', 'take', 'rating'];
-function newShop() {
-  const g = Math.random() < 0.5 ? 'f' : 'm';
-  return { tier: 1, tables: 2, lounge: [], mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 }, clock: 6 * 60, day: 1, open: false, goods: {},
+const CITY_SETUP = {                                   // every branch opens with its own kit: machines and tables suit the local style
+  berry: { tables: 3, mach: { juicer: 2, oven: 0, candy: 0, coffee: 0 }, motto: 'a juice-bar shack on the sand' },
+  tokyo: { tables: 2, mach: { juicer: 1, oven: 1, candy: 0, coffee: 0 }, motto: 'a tiny taiyaki & tea house' },
+  paris: { tables: 3, mach: { juicer: 1, oven: 2, candy: 0, coffee: 0 }, motto: 'a bakery-café with a big oven' },
+  ny:    { tables: 3, mach: { juicer: 1, oven: 1, candy: 0, coffee: 0 }, motto: 'a quick diner with a grab-and-go counter' },
+};
+function newShop(city) {
+  const g = Math.random() < 0.5 ? 'f' : 'm', su = CITY_SETUP[city] || { tables: 2, mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 } };
+  return { tier: 1, tables: su.tables, lounge: [], mach: Object.assign({ juicer: 0, oven: 0, candy: 0, coffee: 0 }, su.mach), clock: 6 * 60, day: 1, open: false, goods: {},
     staff: [{ id: 1, role: 'waiter', name: freshName(g), g, lvl: 1, trait: 'none', served: 0 }], nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 }, bin: { owned: false, lvl: 1, waste: 0, fert: 0, auto: true, sold: 0 }, take: { on: true, mix: 0.2 }, rating: 4.0 };
 }
@@ -193,7 +219,7 @@ function goTo(id, quiet) {                                        // walk out of
   S.open = false;                                                 // leaving closes the shop (the clock keeps its time)
   S.staff.forEach(s => { if (s.run) s.run = null; });
   const snap = {}; SHOP_KEYS.forEach(k => { snap[k] = S[k]; }); S.shops[S.at] = snap;
-  const nxt = S.shops[id] || newShop(); S.at = id;
+  const nxt = S.shops[id] || newShop(id); S.at = id;
   SHOP_KEYS.forEach(k => { S[k] = nxt[k]; });
   S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); S.goods = S.goods || {}; S.lounge = S.lounge || [];
   resetRuntime(); R.ui.plot = null;
@@ -215,7 +241,8 @@ const upCost = s => Math.round(ROLES[s.role].hire * Math.pow(1.8, s.lvl));
 const machSlots = l => 1 + Math.floor((l - 1) / 3);
 const machSpeed = l => (1 + 0.25 * (l - 1)) * chefMult() * S.pace * (R.unpaid > 0 ? 0.7 : 1);
 const machUpCost = (k, l) => Math.round((MACH[k].cost || 80) * Math.pow(1.8, l));
-const unlockedItems = () => ITEMS.filter(i => S.level >= i.lvl && S.mach[i.m] > 0);
+const inMenu = i => !i.city || i.city === S.at;                                  // standard menu everywhere + this city's own specialties
+const unlockedItems = () => ITEMS.filter(i => inMenu(i) && S.level >= i.lvl && S.mach[i.m] > 0);
 /* ---- clock: 1 game hour ≈ 25 s while open; the night is fast-forwarded ---- */
 const hourNow = () => S.clock / 60;
 const isOpen = () => !!S.open;
@@ -226,7 +253,7 @@ const dayEndH = () => (takeLate() ? TAKE_CLOSE_H : CLOSE_H);
 const periodNow = () => { const h = hourNow(); return h < 11 ? 0 : h < 16 ? 1 : 2; };
 const fmtClock = () => { const m = Math.floor(S.clock) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const rushNow = () => { const h = hourNow(); return h >= 22 ? 0.9 : h < 7 ? 0.7 : h < 10 ? 1.2 : h < 12 ? 0.9 : h < 14.5 ? 1.45 : h < 17 ? 0.9 : h < 20 ? 1.35 : 0.8; };
-const tod = it => (TOD[it.id] || [1, 1, 1])[periodNow()];
+const tod = it => (TOD[it.id] || [1, 1, 1])[periodNow()] * (it.city ? 1.8 : 1);          // local specialties are the crowd favourites
 function pickItem(list) {                                   // weighted by what suits the time of day
   list = list || unlockedItems(); const tot = list.reduce((a, i) => a + tod(i), 0); let r = Math.random() * tot;
   for (const i of list) { r -= tod(i); if (r <= 0) return i; } return list[list.length - 1];
@@ -398,7 +425,7 @@ function addXp(n) {
     S.xp -= need(S.level); S.level++;
     const bonus = S.level * 40; S.money += bonus;
     const unl = [];
-    ITEMS.filter(i => i.lvl === S.level).forEach(i => unl.push(i.e + ' ' + i.name));
+    ITEMS.filter(i => i.lvl === S.level && inMenu(i)).forEach(i => unl.push(i.e + ' ' + i.name));
     Object.entries(MACH).filter(([, m]) => m.unlock === S.level).forEach(([, m]) => unl.push(m.e + ' ' + m.name + ' available'));
     if (S.level === 3) unl.push('♻️ Recycle bin available');
     if (S.level === LOUNGE_LVL) unl.push('🛋️ Sofa lounge available (Shop tab)');
@@ -1316,7 +1343,7 @@ function pShop() {
   { const pan = Object.keys(GOODS).filter(k => (S.goods[k] || 0) > 0).map(k => `<span class="pill">${GOODS[k].e} ${GOODS[k].name} ×${Math.floor(S.goods[k])}</span>`).join(' ');
     h += `<h3>🧺 Pantry</h3><small>Goods from your city buildings. A matching order uses 1 unit: it cooks 50% faster and sells for +12%.</small><div class="row">${pan || '<small>Empty – build a Fruit Farm, Bakery… in the City tab and collect their goods.</small>'}</div>`; }
   h += `<h3>📋 Menu</h3><small>🕒 You open the shop each day (06:00–${CLOSE_H}:00) · right now people want <b>${PERIODS[periodNow()].n.toLowerCase()}</b> – the menu board shows the best sellers.</small><div class="row">`;
-  ITEMS.forEach(i => { const ok = S.level >= i.lvl && S.mach[i.m]; h += `<span class="pill" style="opacity:${ok ? 1 : .45}">${i.e} ${i.name} ${ok ? $$(Math.round(priceOf(i))) : '🔒L' + i.lvl}</span>`; });
+  ITEMS.filter(inMenu).forEach(i => { const ok = S.level >= i.lvl && S.mach[i.m]; h += `<span class="pill" style="opacity:${ok ? 1 : .45}">${i.e} ${i.name} ${ok ? $$(Math.round(priceOf(i))) : '🔒L' + i.lvl}</span>`; });
   return h + '</div>';
 }
 function pStaff() {
@@ -1409,7 +1436,8 @@ function pMap() {
     const l = S.cities[c.id], here = S.at === c.id, price = CITY_THEME[c.id].price;
     if (c.id === 'home') { h += `<div class="card"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b><small>Your flagship city · prices ×${price}</small></div>${here ? '<span class="pill">YOU ARE HERE</span>' : btn('Go home', 'goHome', undefined, undefined, 'sm')}</div>`; return; }
     const up = Math.round(c.cost * 0.6 * Math.pow(1.8, l || 1));
-    h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>${l ? 'Manager L' + l + ' · earns ' + $$(c.inc * l) + '/s while you are away' : 'Needs level ' + c.lvl + ' · away income ' + $$(c.inc) + '/s'} · prices ×${price}</small></div>
+    const su = CITY_SETUP[c.id], sp = CITY_MENU(c.id).map(i => i.e + ' ' + i.name).join(' · ');
+    h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>🏪 Opens as ${su ? su.motto : 'a branch'} · 🍴 Local specials: ${sp}</small><small>${l ? 'Manager L' + l + ' · earns ' + $$(c.inc * l) + '/s while you are away' : 'Needs level ' + c.lvl + ' · away income ' + $$(c.inc) + '/s'} · prices ×${price}</small></div>
       <div style="display:flex;flex-direction:column;gap:4px">${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : (here ? '<span class="pill">YOU ARE HERE</span>' : btn('✈ Visit shop', 'visit', c.id, undefined, 'sm')) + (l < 5 ? btn('⬆ Manager ' + $$(up), 'city', c.id, up, 'sm blue') : '<span class="pill">MAX</span>')}</div></div>`;
   });
   return h;
