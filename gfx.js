@@ -296,6 +296,53 @@ function drawItemGfx(c, it, x, y, size = 24) {
   } else if (id === 'drip') {                                                        // blue "we are happy to serve you" paper cup
     gP(c, [[-7.4, -6], [7.4, -6], [5.4, 11], [-5.4, 11]], '#ffffff', '#c9b79c', 1.2); gP(c, [[-7, -6], [7, -6], [6.6, -1], [-6.6, -1]], '#2f80c8'); gP(c, [[-6.2, 4], [6.2, 4], [5.6, 11], [-5.6, 11]], '#2f80c8');
     gE(c, 0, -7, 8.4, 2.2, '#f1f3f5', '#0002'); gE(c, 0, -8.4, 6.4, 1.6, '#4a2d18'); gT(c, '☕', 0, 0.8, 6, '#fff'); for (let i = 0; i < 2; i++) { c.globalAlpha = 0.5; gL(c, -2 + i * 4, -11, -1 + i * 4, -16, '#fff', 1.3); c.globalAlpha = 1; }
+  } else if (id === 'detox') {                                                       // green juice with cucumber + leaf
+    gP(c, [[-8, -9], [8, -9], [7, 11], [-7, 11]], '#ffffff77', '#ffffffee', 1.5); gP(c, [[-7.4, -5], [7.4, -5], [6.6, 11], [-6.6, 11]], '#8ed15a'); gR(c, -4.4, 0, 4, 4, '#ffffff99'); gR(c, 1, 4, 4, 4, '#ffffff88');
+    gC(c, 7, -10, 5, '#a5d86a', '#4f8a1f'); gC(c, 7, -10, 3.2, '#d5f2a8'); for (let i = 0; i < 3; i++) gC(c, 7 + Math.cos(i * 2.1) * 1.6, -10 + Math.sin(i * 2.1) * 1.6, 0.6, '#4f8a1f'); gP(c, [[-3, -9], [-7, -16], [1, -14]], '#2f9e44'); gL(c, -5, -8, -4, 8, '#ffffff66', 1.1);
+  } else if (id === 'bubble') {                                                      // mango bubble tea with tapioca pearls
+    gL(c, 2, -8, 6, -20, '#ff6b9d', 3); gP(c, [[-8.4, -9], [8.4, -9], [7, 12], [-7, 12]], '#ffffff77', '#ffffffee', 1.5); gP(c, [[-7.6, -5], [7.6, -5], [6.4, 12], [-6.4, 12]], '#ffc23d'); gP(c, [[-7.6, -5], [7.6, -5], [7.2, -1], [-7.2, -1]], '#fff1c4');
+    [[-4, 9], [0, 9.6], [4, 9], [-2, 6.4], [2, 6.4], [-5, 5.6]].forEach(([px, py]) => gC(c, px, py, 1.7, '#3a2418')); gE(c, 0, -9, 9, 2.6, '#fff', '#0002'); gL(c, -5, -6, -4, 8, '#ffffff66', 1.1);
+  } else if (id === 'tiramisu') {                                                    // layered tiramisu with cocoa dust
+    plate(); gR(c, -10, 2, 20, 6, '#f0d9a8', '#c9a56a', 0.8); gR(c, -10, -2, 20, 4, '#7a4a2b'); gR(c, -10, -6, 20, 4, '#fff6e0'); gR(c, -10, -9, 20, 3.4, '#5b3320');
+    for (let i = -8; i <= 8; i += 3.4) gC(c, i, -9 + (i % 2 ? 0.8 : 0), 0.9, '#8d5a36'); gFruit(c, 'straw', 5, -12, 2.6);
+  } else if (id === 'brulee') {                                                      // crème brûlée ramekin
+    gE(c, 0, 10, 12, 4, '#fff', '#d9a37b', 1); gP(c, [[-10, 2], [10, 2], [8, 10], [-8, 10]], '#f8f1e4', '#c9b79c', 1); gE(c, 0, 2, 10, 3.6, '#e0a53c', '#a8711e'); gE(c, -2, 1.4, 6, 1.8, '#ffd27a');
+    gC(c, -3, 1, 1, '#7a4a1b'); gC(c, 3, 2.6, 0.8, '#7a4a1b'); gFruit(c, 'straw', 0, -3, 3); gP(c, [[2, -4], [6, -9], [4, -3]], '#2f9e44');
+  } else if (id === 'velvet') {                                                      // red velvet slice
+    plate(); gP(c, [[-11, 8], [11, 8], [11, -1], [-11, -1]], '#c92a2a', '#7a1414', 1); gR(c, -11, 3, 22, 2.6, '#fff6e8'); gP(c, [[-11, -1], [11, -1], [7, -6], [-7, -6]], '#fff6e8', '#d9c9a8', 1);
+    gP(c, [[-8, -1], [8, -1], [5.6, -4.6], [-5.6, -4.6]], '#e8dcc0'); gC(c, 0, -8, 2.6, '#c92a2a'); gC(c, -5, -6.6, 1.2, '#c92a2a'); gC(c, 5, -6.6, 1.2, '#c92a2a');
+  } else if (id === 'churro') {                                                      // churros with chocolate dip
+    gE(c, 0, 10, 13, 4, '#fff', '#d9a37b', 1); [[-7, -4], [-1, -6], [5, -3]].forEach(([cx, cy], i) => { gL(c, cx - 3, cy + 12, cx + 2, cy - 4, '#e0a24e', 4.4); gL(c, cx - 3, cy + 12, cx + 2, cy - 4, '#f0c37a', 1.4); for (let k = 0; k < 3; k++) gC(c, cx - 2 + k * 1.6, cy + 8 - k * 4.4, 0.7, '#fff'); });
+    gE(c, 8, 8, 5.6, 2.6, '#4a2511', '#fff', 1);
+  } else if (id === 'gelato') {                                                      // three gelato scoops in a cup
+    gP(c, [[-9, -1], [9, -1], [6, 10], [-6, 10]], '#fff', '#c9b79c', 1.2); gR(c, -9, -1, 18, 2.4, '#ff8fab');
+    gScoop(c, -5, -5, 5, '#a9d98c'); gScoop(c, 5, -5, 5, '#ff9ebb'); gScoop(c, 0, -10, 5, '#fff08a'); gR(c, 4, -17, 2.2, 8, '#e8c98a'); gR(c, 4, -17, 6, 2, '#e8c98a');
+  } else if (id === 'parfait') {                                                     // rainbow parfait glass
+    gP(c, [[-8, -8], [8, -8], [5, 10], [-5, 10]], '#ffffff77', '#ffffffee', 1.4); gR(c, -1.6, 10, 3.2, 3, '#dff3ff'); gE(c, 0, 14, 6, 1.8, '#dff3ff');
+    [['#ff6b6b', -7, 4], ['#ffa94d', -3, 4], ['#ffe066', 1, 4], ['#69db7c', 5, 3.4]].forEach(([col, yy, h]) => gP(c, [[-7.4 + (yy + 8) * 0.18, yy], [7.4 - (yy + 8) * 0.18, yy], [7.4 - (yy + 8 + h) * 0.18, yy + h], [-7.4 + (yy + 8 + h) * 0.18, yy + h]], col));
+    gE(c, 0, -9, 8, 3, '#fff', '#0002'); gE(c, 0, -12, 5, 3, '#fff6fa'); gCherry(c, 0, -15, 1.9);
+  } else if (id === 'affogato') {                                                    // vanilla scoop drowned in espresso
+    gE(c, 0, 10, 13, 4, '#fff', '#c9b79c', 1); gP(c, [[-8, -1], [8, -1], [6, 9], [-6, 9]], '#fff', '#c9b79c', 1.2); gE(c, 0, -1, 8, 2.6, '#4a2d18'); gScoop(c, 0, -5, 5.4, '#fff3c4'); gP(c, [[-2.6, -3], [2, -3], [0, 3]], '#4a2d18');
+    gL(c, 6, -9, 9, -6, '#fff', 1.2); for (let i = 0; i < 2; i++) { c.globalAlpha = 0.5; gL(c, -3 + i * 6, -12, -1 + i * 6, -17, '#fff', 1.3); c.globalAlpha = 1; }
+  } else if (id === 'macchi') {                                                      // layered caramel macchiato
+    gL(c, 2, -8, 6, -19, '#e03131', 2.2); gP(c, [[-8, -10], [8, -10], [6, 11], [-6, 11]], '#ffffff77', '#ffffffee', 1.5); gP(c, [[-7.4, -3], [7.4, -3], [6, 11], [-6, 11]], '#4a2d18'); gP(c, [[-7.8, -9], [7.8, -9], [7.4, -3], [-7.4, -3]], '#f3e3c8');
+    gL(c, -6, -8, 6, -5, '#d98a2b', 1.4); gL(c, -4, -5, 5, -8, '#d98a2b', 1.2); gL(c, -5, -8, -4, 9, '#ffffff77', 1.1);
+  } else if (id === 'hotchoc') {                                                     // hot chocolate mug with marshmallows
+    gE(c, 0, 10, 13, 4, '#fff', '#c9b79c', 1); gP(c, [[-8, -4], [8, -4], [7, 9], [-7, 9]], '#e8567a', '#9a2548', 1.2); c.strokeStyle = '#9a2548'; c.lineWidth = 2; c.beginPath(); c.arc(9, 2, 4, -1.3, 1.3); c.stroke();
+    gE(c, 0, -4, 8, 2.6, '#4a2511'); gR(c, -3, -9, 5, 4.4, '#fff', '#0002'); gR(c, 1.4, -8, 4.4, 4, '#ffd6e6', '#0002'); gL(c, -6, 1, 6, 1, '#ffffff88', 1.4); gT(c, '♥', 0, 4, 6, '#fff');
+    for (let i = 0; i < 2; i++) { c.globalAlpha = 0.5; gL(c, -3 + i * 6, -11, -1 + i * 6, -16, '#fff', 1.3); c.globalAlpha = 1; }
+  } else if (id === 'truffle') {                                                     // box of truffles
+    gR(c, -11, -3, 22, 14, '#4a2511', '#2a1409', 1); gR(c, -9, -1, 18, 10, '#2a1409');
+    [[-5, 1.5, '#7a4a2b'], [5, 1.5, '#c9a227'], [-5, 6.5, '#d98a8a'], [5, 6.5, '#7a4a2b']].forEach(([tx, ty, col]) => { gC(c, tx, ty, 3.4, col, '#0003'); gC(c, tx - 1, ty - 1, 1, '#ffffff77'); });
+    gP(c, [[-11, -3], [11, -3], [8, -8], [-8, -8]], '#c9a227'); gL(c, -11, -3, 11, -3, '#7a5c10', 1);
+  } else if (id === 'fondue') {                                                      // fondue pot + strawberry
+    gR(c, -9, 3, 18, 8, '#c9a227', '#7a5c10'); gE(c, 0, 3, 9, 2.8, '#5b3320'); gP(c, [[-8, 3], [8, 3], [6, -3], [-6, -3]], '#8a6a12'); gE(c, 0, -3, 6, 2, '#5b3320'); gL(c, 4, -6, 6, -16, '#d9a95b', 1.2); gFruit(c, 'straw', 6, -7, 3.6);
+    gL(c, -9, 8, -12, 11, '#7a5c10', 1.4); gL(c, 9, 8, 12, 11, '#7a5c10', 1.4); gC(c, 0, 12, 1.6, '#ff922b'); gC(c, -2, 12, 1.2, '#ffd43b');
+  } else if (id === 'lava') {                                                        // molten lava cake
+    plate(); gP(c, [[-8, 8], [8, 8], [7, -2], [-7, -2]], '#5b2f18', '#3a1a0b', 1); gE(c, 0, -2, 7, 2.6, '#7a4a2b'); gP(c, [[-3, -2], [3, -2], [4, 6], [-4, 6]], '#3a1a0b'); gE(c, 0, 8, 10, 2.6, '#5a2410');
+    gP(c, [[-3, -1], [3, -1], [2, 4], [-2, 4]], '#a8441a'); gC(c, 0, -5.4, 2.4, '#fff', '#0002'); gFruit(c, 'straw', 0, -7.6, 2.6);
+  } else if (id === 'bonbon') {                                                      // golden wrapped bonbons
+    plate(); [[-6, 4, '#ffd43b'], [5, 5, '#e8567a'], [-1, -3, '#4dabf7']].forEach(([bx, by, col]) => { gE(c, bx, by, 5, 3.6, col, '#0003'); gP(c, [[bx - 5, by], [bx - 9, by - 3], [bx - 9, by + 3]], col, '#0002'); gP(c, [[bx + 5, by], [bx + 9, by - 3], [bx + 9, by + 3]], col, '#0002'); gL(c, bx - 2, by - 1.6, bx + 2, by - 1.6, '#ffffffaa', 0.9); });
   } else { plate(); gC(c, 0, 0, 7, '#f1b36b'); }
   c.restore();
 }
@@ -364,6 +411,15 @@ function drawMachineGfx(c, kind, x, y, lv, active, t) {
     gR(c, -28, 12, 24, 3, '#dee2e6'); gR(c, 4, 12, 24, 3, '#dee2e6'); gE(c, -18, 11, 5, 2.5, '#fff', '#c9b79c'); gE(c, 18, 11, 5, 2.5, '#fff', '#c9b79c');
     gT(c, 'COFFEE', 0, -16, 7, '#fff');
     if (active) for (let i = 0; i < 2; i++) { c.globalAlpha = 0.5; gC(c, -18 + i * 36 + Math.sin(t * 4 + i) * 3, 2 - ((t * 18 + i * 6) % 14), 3, '#fff'); c.globalAlpha = 1; }
+  } else if (kind === 'choco') {                             // chocolate fountain on a counter
+    gR(c, -40, 14, 80, 26, '#4a2c1a'); gR(c, -40, 14, 80, 5, '#7a4a2b'); gR(c, -36, 24, 72, 2, '#3a2013');
+    gE(c, 0, 12, 30, 7, '#c9a227', '#7a5c10', 1.2); gE(c, 0, 10, 26, 5.4, '#5b3320');
+    const ts = [[-3, 22, 6], [-15, 15, 5], [-26, 9, 4]]; ts.forEach(([ty, rx, ry], i) => { gE(c, 0, ty + 6, rx, ry, '#7a4a2b'); gE(c, 0, ty + 4, rx, ry, '#5b3320', '#3a2013', 1); gE(c, 0, ty + 3.4, rx - 3, ry - 1.6, '#8d5a36'); });
+    gR(c, -2, -36, 4, 9, '#c9a227'); gC(c, 0, -38, 3.6, '#ffd43b', '#7a5c10');
+    const fl = active ? (t * 22) % 8 : 0;
+    [[-22, 1, 9], [22, 1, 9], [-13, -9, 9], [13, -9, 9], [-6, -20, 8], [6, -20, 8]].forEach(([dx, dy, hh], i) => { gR(c, dx - 1.2, dy + 7, 2.4, hh + (active ? ((fl + i * 3) % 6) : 0), '#6b3a1e'); gC(c, dx, dy + 7 + hh + (active ? ((fl + i * 3) % 6) : 0), 1.8, '#6b3a1e'); });
+    gR(c, -34, 6, 9, 8, '#e03131'); gC(c, -32, 5, 2.4, '#e03131'); gC(c, -27, 5, 2.4, '#e03131'); gR(c, 26, 8, 8, 6, '#fff'); gC(c, 30, 8, 2.6, '#ffe066');
+    gT(c, 'CHOCO', 0, 31, 7, '#ffd43b');
   } else {                                                   // soft-serve dessert maker
     gR(c, -40, 14, 80, 26, '#b07a4c'); gR(c, -40, 14, 80, 5, '#d9a066');
     gR(c, -20, -22, 40, 38, '#ffd6e0'); c.strokeStyle = '#e599b0'; c.lineWidth = 1.5; c.strokeRect(-20, -22, 40, 38);
@@ -775,6 +831,7 @@ function gWorkFx(c, kind, x, y, tm) {
   if (kind === 'coffee') for (let i = 0; i < 3; i++) puff(x + 4 + i * 4, y - 20, 2.4, '#ffffff', i / 3, 22);
   else if (kind === 'oven') { for (let i = 0; i < 3; i++) puff(x - 6 + i * 7, y - 28, 3, '#e9ecef', i / 3, 20); c.globalAlpha = 0.18 + 0.1 * Math.sin(tm * 8); gC(c, x, y - 4, 20, '#ff922b'); c.globalAlpha = 1; }
   else if (kind === 'juicer') for (let i = 0; i < 4; i++) { const f = (tm * 1.2 + i / 4) % 1; c.globalAlpha = 1 - f; gC(c, x - 10 + Math.sin(i * 2.4 + tm * 5) * 8, y - 24 - f * 16, 1.6, ['#ffa94d', '#ff6b6b', '#69db7c', '#ffd43b'][i]); c.globalAlpha = 1; }
+  else if (kind === 'choco') for (let i = 0; i < 4; i++) { const f = (tm * 0.8 + i / 4) % 1; c.globalAlpha = 1 - f; gT(c, i % 2 ? '♥' : '✦', x - 10 + i * 7 + Math.sin(tm * 3 + i) * 2, y - 22 - f * 20, 8, i % 2 ? '#ff6b9d' : '#ffd43b'); c.globalAlpha = 1; }
   else if (kind === 'candy') for (let i = 0; i < 4; i++) { const f = (tm * 0.9 + i / 4) % 1, a = f * 6.28 + i; c.globalAlpha = 1 - f; gT(c, '✦', x + Math.cos(a) * 14, y - 12 - f * 18, 8, ['#ff8fab', '#ffd43b', '#74c0fc', '#da77f2'][i]); c.globalAlpha = 1; }
 }
 function gAquarium(c, x, y, tm) {

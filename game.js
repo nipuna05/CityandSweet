@@ -50,6 +50,24 @@ const ITEMS = [
   { id: 'cookie',  city: 'ny',    name: 'Giant Cookie',         e: '🍪', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 38, time: 6,  xp: 9 },
   { id: 'drip',    city: 'ny',    name: 'Drip Coffee',          e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 36, time: 4,  xp: 7 },
 ];
+// ---- late-game menu (levels 16-34): more dishes for the old machines, and the level-30 Chocolatier
+ITEMS.push(
+  { id: 'detox',    name: 'Green Detox Juice',     e: '🥒', m: 'juicer', cat: 'juice',  lvl: 16, price: 62,  time: 8,  xp: 18 },
+  { id: 'tiramisu', name: 'Tiramisu',              e: '🍰', m: 'oven',   cat: 'cake',   lvl: 17, price: 78,  time: 10, xp: 21 },
+  { id: 'gelato',   name: 'Gelato Trio',           e: '🍨', m: 'candy',  cat: 'sweet',  lvl: 18, price: 84,  time: 10, xp: 22 },
+  { id: 'affogato', name: 'Affogato',              e: '☕', m: 'coffee', cat: 'coffee', lvl: 19, price: 80,  time: 7,  xp: 20 },
+  { id: 'brulee',   name: 'Crème Brûlée',          e: '🍮', m: 'oven',   cat: 'cake',   lvl: 20, price: 88,  time: 11, xp: 24 },
+  { id: 'bubble',   name: 'Mango Bubble Tea',      e: '🧋', m: 'juicer', cat: 'juice',  lvl: 22, price: 72,  time: 8,  xp: 20 },
+  { id: 'macchi',   name: 'Caramel Macchiato',     e: '☕', m: 'coffee', cat: 'coffee', lvl: 22, price: 90,  time: 8,  xp: 23 },
+  { id: 'velvet',   name: 'Red Velvet Cake',       e: '🍰', m: 'oven',   cat: 'cake',   lvl: 24, price: 104, time: 12, xp: 28 },
+  { id: 'parfait',  name: 'Rainbow Parfait',       e: '🍨', m: 'candy',  cat: 'sweet',  lvl: 25, price: 108, time: 11, xp: 29 },
+  { id: 'churro',   name: 'Churros & Choc Dip',    e: '🥖', m: 'oven',   cat: 'cake',   lvl: 27, price: 94,  time: 9,  xp: 26 },
+  { id: 'hotchoc',  name: 'Hot Chocolate',         e: '☕', m: 'choco',  cat: 'sweet',  lvl: 30, price: 96,  time: 7,  xp: 30 },
+  { id: 'truffle',  name: 'Truffle Box',           e: '🍫', m: 'choco',  cat: 'sweet',  lvl: 30, price: 124, time: 9,  xp: 36 },
+  { id: 'fondue',   name: 'Chocolate Fondue',      e: '🍓', m: 'choco',  cat: 'sweet',  lvl: 31, price: 146, time: 11, xp: 42 },
+  { id: 'lava',     name: 'Molten Lava Cake',      e: '🍫', m: 'choco',  cat: 'sweet',  lvl: 33, price: 168, time: 12, xp: 48 },
+  { id: 'bonbon',   name: 'Golden Bonbons',        e: '🎁', m: 'choco',  cat: 'sweet',  lvl: 35, price: 196, time: 10, xp: 55 },
+);
 const CITY_MENU = id => ITEMS.filter(i => i.city === id);
 /* What people feel like at different times of day: [breakfast 6-11, lunch/afternoon 11-16, evening 16-22] */
 const TOD = {
@@ -59,6 +77,10 @@ const TOD = {
   coco: [2, 4, 2], tart: [2, 3, 3], lolly: [1, 4, 3], cocof: [4, 2, 2], ramune: [2, 4, 3], taiyaki: [2, 3, 3], dango: [1, 3, 4], matcha: [4, 2, 2],
   citron: [3, 4, 2], croissant: [4, 3, 1], crepe: [2, 3, 4], aulait: [4, 2, 2], icedtea: [2, 4, 3], pretzel: [3, 3, 2], cookie: [2, 3, 4], drip: [4, 3, 2],
 };
+Object.assign(TOD, {
+  detox: [4, 3, 1], tiramisu: [1, 3, 4], gelato: [1, 4, 3], affogato: [2, 3, 4], brulee: [1, 2, 4], bubble: [1, 4, 3], macchi: [4, 3, 2], velvet: [1, 3, 4], parfait: [1, 4, 3], churro: [2, 3, 3],
+  hotchoc: [4, 2, 4], truffle: [1, 3, 4], fondue: [0.5, 3, 4], lava: [0.5, 3, 4], bonbon: [1, 3, 4],
+});
 const PERIODS = [{ n: 'Breakfast', t: 'BREAKFAST', e: '🌅' }, { n: 'Lunch & afternoon', t: 'LUNCH', e: '☀️' }, { n: 'Evening treats', t: 'EVENING', e: '🌇' }];
 const OPEN_H = 6, CLOSE_H = 22, TAKE_CLOSE_H = 24;      // the dining room closes at 22:00; the take-away counter AND the drive-in stay open until midnight
 const MACH = {
@@ -66,6 +88,7 @@ const MACH = {
   oven:   { name: 'Oven',        e: '♨️', unlock: 2, cost: 150, x: 136 },
   candy:  { name: 'Dessert Maker', e: '🍨', unlock: 8, cost: 900, x: 232 },
   coffee: { name: 'Coffee Bar',  e: '☕', unlock: 10, cost: 1800, x: 328 },
+  choco:  { name: 'Chocolatier', e: '🍫', unlock: 30, cost: 9000, x: 480 },
 };
 const TIERS = [
   { name: 'Tiny Stall',   cost: 0,     lvl: 1,  tables: 3,  price: 1.00, rate: 1.0,  pat: 1.0,  staff: 3,  wall: '#ffd8e4', sign: '🎪' },
@@ -156,7 +179,7 @@ function freshState() {
   return {
     money: 120, xp: 0, level: 1, rating: 4.0, earned: 0, served: 0,
     tier: 1, tables: 2, lounge: [],
-    mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 },
+    mach: { juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 },
     clock: 6 * 60, day: 1, open: false, goods: {},
     staff: [{ id: 1, role: 'waiter', name: 'Mia', g: 'f', lvl: 1, trait: 'none', served: 0 }],
     nextId: 2,
@@ -170,7 +193,7 @@ function freshState() {
   };
 }
 let S = load();
-S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); S.goods = S.goods || {}; if (typeof S.clock !== 'number' || S.clock < 360 || S.clock >= 1320) S.clock = 360; if (!S.day) S.day = 1; S.open = false;   // the player opens the shop each day
+S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 }, S.mach); S.goods = S.goods || {}; if (typeof S.clock !== 'number' || S.clock < 360 || S.clock >= 1320) S.clock = 360; if (!S.day) S.day = 1; S.open = false;   // the player opens the shop each day
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -202,8 +225,8 @@ const CITY_SETUP = {                                   // every branch opens wit
   ny:    { tables: 3, mach: { juicer: 1, oven: 1, candy: 0, coffee: 0 }, motto: 'a quick diner with a grab-and-go counter' },
 };
 function newShop(city) {
-  const g = Math.random() < 0.5 ? 'f' : 'm', su = CITY_SETUP[city] || { tables: 2, mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 } };
-  return { tier: 1, tables: su.tables, lounge: [], mach: Object.assign({ juicer: 0, oven: 0, candy: 0, coffee: 0 }, su.mach), clock: 6 * 60, day: 1, open: false, goods: {},
+  const g = Math.random() < 0.5 ? 'f' : 'm', su = CITY_SETUP[city] || { tables: 2, mach: { juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 } };
+  return { tier: 1, tables: su.tables, lounge: [], mach: Object.assign({ juicer: 0, oven: 0, candy: 0, coffee: 0, choco: 0 }, su.mach), clock: 6 * 60, day: 1, open: false, goods: {},
     staff: [{ id: 1, role: 'waiter', name: freshName(g), g, lvl: 1, trait: 'none', served: 0 }], nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 }, bin: { owned: false, lvl: 1, waste: 0, fert: 0, auto: true, sold: 0 }, take: { on: true, mix: 0.2 }, rating: 4.0 };
 }
@@ -221,7 +244,7 @@ function goTo(id, quiet) {                                        // walk out of
   const snap = {}; SHOP_KEYS.forEach(k => { snap[k] = S[k]; }); S.shops[S.at] = snap;
   const nxt = S.shops[id] || newShop(id); S.at = id;
   SHOP_KEYS.forEach(k => { S[k] = nxt[k]; });
-  S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); S.goods = S.goods || {}; S.lounge = S.lounge || [];
+  S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 }, S.mach); S.goods = S.goods || {}; S.lounge = S.lounge || [];
   resetRuntime(); R.ui.plot = null;
   if (!quiet) { const c = cityNow(); toast(id === 'home' ? '🏠 Back in Sweetville' : `${c.flag} Welcome to your shop in ${c.name}! Prices here are ×${CITY_THEME[id].price}. Open it to start the day.`, 'good'); }
   render(true); syncBtns();
@@ -719,7 +742,7 @@ function staticStaffTick(s, dt) {
   const ms = Object.keys(MACH);
   const owned = ms.filter(m => S.mach[m]);
   const i = staffBy(s.role).indexOf(s);
-  if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + (m === 'coffee' ? -48 : 48) + Math.floor(i / owned.length) * (m === 'coffee' ? -20 : 20); w.y = 96; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
+  if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + (m === 'coffee' ? -48 : m === 'choco' ? 34 : 48) + Math.floor(i / owned.length) * (m === 'coffee' ? -20 : 20); w.y = 96; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
   else {                                  // take-away crew behind the counter: cashier takes orders, packer checks & hands over
     const isP = s.role === 'packer', hasPacker = staffBy('packer').length > 0;
     w.x = (isP ? 628 : 598) - i * 26; w.y = 236;
@@ -1009,7 +1032,7 @@ function draw() {
     const lv = S.mach[k], q = R.jobs.filter(j => j.item.m === k), act = q.filter(j => j.active);
     ctx.globalAlpha = lv ? 1 : 0.3; drawMachineGfx(ctx, k, m.x, 84, lv, act.length > 0, tm); ctx.globalAlpha = 1;
     if (lv && act.length) gWorkFx(ctx, k, m.x, 84, tm);
-    ctx.fillStyle = '#000000aa'; ctx.fillRect(m.x - 31, 112, 62, 12); txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts', coffee: 'Coffee' })[k] + (lv ? ' L' + lv : ''), m.x, 118, 9, '#ffffff');
+    ctx.fillStyle = '#000000aa'; ctx.fillRect(m.x - 31, 112, 62, 12); txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts', coffee: 'Coffee', choco: 'Chocolatier' })[k] + (lv ? ' L' + lv : ''), m.x, 118, 9, '#ffffff');
     if (!lv) { txt('🔒 Lv ' + m.unlock, m.x, 84, 12, '#5b3a1e'); continue; }
     act.forEach((j, i) => bar(m.x, 40 - i * 6, 60, j.prog / j.item.time, '#37b24d'));
     if (q.length) { ctx.fillStyle = '#e03131'; ctx.beginPath(); ctx.arc(m.x + 28, 52, 9, 0, 7); ctx.fill(); txt(q.length, m.x + 28, 52, 11, '#fff'); }
