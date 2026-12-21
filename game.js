@@ -782,7 +782,8 @@ function staticStaffTick(s, dt) {
   if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + (m === 'coffee' ? -48 : m === 'choco' ? 34 : 48) + Math.floor(i / owned.length) * (m === 'coffee' ? -20 : 20); w.y = 96; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
   else {                                  // take-away crew behind the counter: cashier takes orders, packer checks & hands over
     const isP = s.role === 'packer', hasPacker = staffBy('packer').length > 0;
-    w.x = (isP ? 628 : 598) - i * 26; w.y = 236;
+    const crew = staffBy('cashier').concat(staffBy('packer')), k = Math.max(0, crew.indexOf(s));   // one shared row (3 per row, a second row behind) so nobody stands on a colleague
+    w.x = 636 - (k % 3) * 34; w.y = 236 - Math.floor(k / 3) * 22;
     const c = isP ? null : R.custs.find(c => c.takeaway && c.state === 'needOrder');
     const r = c ? null : ((isP || !hasPacker) ? R.ready.find(r => r.cust.takeaway && r.cust.alive) : null);
     if (c || r) {
@@ -1134,8 +1135,8 @@ function draw() {
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
   const nameBoxes = [];                                                  // staff name tags never overlap: a crowded one steps down a line
-  S.staff.filter(s => s.run).sort((a, b) => a.run.x - b.run.x).forEach(s => { const w = s.run, hw = s.name.length * 2.9 + 2; let ny = w.y + 36;
-    for (let k = 0; k < 4 && nameBoxes.some(b => Math.abs(b.x - w.x) < b.hw + hw && Math.abs(b.y - ny) < 10); k++) ny += 10;
+  S.staff.filter(s => s.run).sort((a, b) => a.run.x - b.run.x).forEach(s => { const w = s.run, hw = s.name.length * 2.9 + 2, crewTag = s.role === 'cashier' || s.role === 'packer', dir = crewTag ? -10 : 10; let ny = crewTag ? w.y - 34 : w.y + 36;   // counter crew: tags above the head (the counter and plaque are below)
+    for (let k = 0; k < 4 && nameBoxes.some(b => Math.abs(b.x - w.x) < b.hw + hw && Math.abs(b.y - ny) < 10); k++) ny += dir;
     nameBoxes.push({ x: w.x, y: ny, hw }); w.nameY = ny; });
   S.staff.forEach(s => { if (!s.run) return; const w = s.run; txt(s.name, w.x, w.nameY || w.y + 36, 10, '#6b4a5a');
     if (w.ring > 0) { w.ring -= 1 / 60; if (s.role === 'cashier') txt('💵 ka-ching', w.x + 4, w.y - 38 - (1.4 - w.ring) * 6, 10, '#2b8a3e'); }
