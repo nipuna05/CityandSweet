@@ -973,6 +973,7 @@ function draw() {
   for (const [k, m] of Object.entries(MACH)) {
     const lv = S.mach[k], q = R.jobs.filter(j => j.item.m === k), act = q.filter(j => j.active);
     ctx.globalAlpha = lv ? 1 : 0.3; drawMachineGfx(ctx, k, m.x, 84, lv, act.length > 0, tm); ctx.globalAlpha = 1;
+    if (lv && act.length) gWorkFx(ctx, k, m.x, 84, tm);
     ctx.fillStyle = '#000000aa'; ctx.fillRect(m.x - 31, 112, 62, 12); txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts', coffee: 'Coffee' })[k] + (lv ? ' L' + lv : ''), m.x, 118, 9, '#ffffff');
     if (!lv) { txt('🔒 Lv ' + m.unlock, m.x, 84, 12, '#5b3a1e'); continue; }
     act.forEach((j, i) => bar(m.x, 40 - i * 6, 60, j.prog / j.item.time, '#37b24d'));

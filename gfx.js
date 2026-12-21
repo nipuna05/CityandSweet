@@ -395,6 +395,7 @@ function drawShopBackdrop(c, T, tm) {
   gShowcase(c, 619, 206, tm); gJukebox(c, 26, 207, tm, typeof isOpen === 'function' && isOpen()); gUmbrellaStand(c, 25, 272);
   { const sp = seasonNow(); if (sp === 'xmas') gXmasTree(c, 66, 240, tm); else if (sp === 'halloween') { gPumpkin(c, 62, 246, tm, 1.15); gPumpkin(c, 84, 254, tm + 1, 0.8); } else if (sp === 'spring') gCherryTree(c, 66, 238, tm); }
   for (let i = 0; i < Math.min(T.owned == null ? T.tables : T.owned, 12); i++) gRug(c, 130 + (i % 4) * 125, [168, 344, 256][Math.floor(i / 4)] + 8, i, lv);
+  if (!T.city || T.city === 'home') gAquarium(c, 572, 176, tm);
   if (T.city) drawCityDecor(c, T.city, tm);
   // entrance runner carpet + sandwich-board sign
   gR(c, 58, 304, 330, 18, '#e8567a22'); gR(c, 58, 306, 330, 14, '#e8567a88'); gR(c, 58, 306, 330, 2, '#ffd43b'); gR(c, 58, 318, 330, 2, '#ffd43b');
@@ -667,6 +668,24 @@ function gLampPost(c, x, y, glow) {
   gE(c, x, y + 2, 8, 2.4, '#00000022'); gR(c, x - 3, y - 4, 6, 6, '#2f3a40'); gR(c, x - 1.4, y - 42, 2.8, 40, '#3b4650'); gR(c, x - 6, y - 50, 12, 9, '#ffe9a8', '#2f3a40'); gP(c, [[x - 8, y - 50], [x, y - 57], [x + 8, y - 50]], '#2f3a40'); gC(c, x, y - 58, 1.6, '#2f3a40');
   if (glow > 0.01 && c.createRadialGradient) { const g = c.createRadialGradient(x, y - 46, 2, x, y - 46, 46); if (g && g.addColorStop) { g.addColorStop(0, `rgba(255,226,140,${(0.5 * glow).toFixed(3)})`); g.addColorStop(1, 'rgba(255,226,140,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - 50, y - 96, 100, 100); c.restore(); } }
   c.restore();
+}
+/* working effects over machines + an aquarium */
+function gWorkFx(c, kind, x, y, tm) {
+  const puff = (px, py, r, col, ph, rise) => { const f = (tm * 0.7 + ph) % 1; c.globalAlpha = 0.6 * (1 - f); gC(c, px + Math.sin(tm * 3 + ph * 9) * 2.4, py - f * rise, r + f * 3, col); c.globalAlpha = 1; };
+  if (kind === 'coffee') for (let i = 0; i < 3; i++) puff(x + 4 + i * 4, y - 20, 2.4, '#ffffff', i / 3, 22);
+  else if (kind === 'oven') { for (let i = 0; i < 3; i++) puff(x - 6 + i * 7, y - 28, 3, '#e9ecef', i / 3, 20); c.globalAlpha = 0.18 + 0.1 * Math.sin(tm * 8); gC(c, x, y - 4, 20, '#ff922b'); c.globalAlpha = 1; }
+  else if (kind === 'juicer') for (let i = 0; i < 4; i++) { const f = (tm * 1.2 + i / 4) % 1; c.globalAlpha = 1 - f; gC(c, x - 10 + Math.sin(i * 2.4 + tm * 5) * 8, y - 24 - f * 16, 1.6, ['#ffa94d', '#ff6b6b', '#69db7c', '#ffd43b'][i]); c.globalAlpha = 1; }
+  else if (kind === 'candy') for (let i = 0; i < 4; i++) { const f = (tm * 0.9 + i / 4) % 1, a = f * 6.28 + i; c.globalAlpha = 1 - f; gT(c, '✦', x + Math.cos(a) * 14, y - 12 - f * 18, 8, ['#ff8fab', '#ffd43b', '#74c0fc', '#da77f2'][i]); c.globalAlpha = 1; }
+}
+function gAquarium(c, x, y, tm) {
+  gE(c, x, y + 22, 25, 4, '#00000022'); gR(c, x - 22, y + 10, 44, 12, '#6b4a2b', '#0003'); gR(c, x - 22, y + 10, 44, 2.4, '#8a5a2b'); gR(c, x - 3, y + 14, 6, 3, '#d9a066');
+  gR(c, x - 22, y - 18, 44, 28, '#9be5ff88', '#7fa8b4'); gR(c, x - 21, y - 17, 42, 26, '#5fc7e8aa'); gR(c, x - 21, y + 5, 42, 4, '#e8d8a8');
+  [[-14, 2, '#2f9e44'], [-9, 4, '#37b24d'], [15, 3, '#2f9e44']].forEach(([dx, h, col], i) => { gL(c, x + dx, y + 5, x + dx + Math.sin(tm * 2 + i) * 2.4, y + 5 - 10 - i * 2, col, 1.8); });
+  gE(c, x + 6, y + 5, 4, 2.4, '#a8a29e'); gE(c, x + 6, y + 4, 2, 1, '#cfcac3');
+  [['#ff922b', 0.0, 11, 7], ['#ffd43b', 0.4, 8, 10], ['#f06595', 0.7, 13, -3]].forEach(([col, ph, sp, yo]) => { const f = (tm * (0.1 + ph * 0.05) + ph) % 1, dir = (Math.floor(tm * (0.1 + ph * 0.05) + ph) % 2) ? -1 : 1, fx = x - 14 + (dir > 0 ? f : 1 - f) * 28, fy = y - 5 + yo * 0.5 + Math.sin(tm * 2 + ph * 7) * 2.4;
+    gE(c, fx, fy, 3.6, 2.2, col); gP(c, [[fx - dir * 3.4, fy], [fx - dir * 6.4, fy - 2.4], [fx - dir * 6.4, fy + 2.4]], col); gC(c, fx + dir * 1.6, fy - 0.6, 0.6, '#222'); });
+  for (let i = 0; i < 4; i++) { const f = (tm * 0.5 + i * 0.27) % 1; c.globalAlpha = 0.8 * (1 - f); gC(c, x + 6 + Math.sin(f * 9 + i) * 1.4, y + 4 - f * 20, 1 + (i % 2) * 0.6, '#fff', '#ffffff88'); c.globalAlpha = 1; }
+  gR(c, x - 22, y - 20, 44, 3, '#8a5a2b'); gR(c, x - 10, y - 17.5, 20, 1.2, '#ffe7a0');
 }
 function gNeonOpen(c, x, y, on, tm) {
   gR(c, x - 2, y - 1, 70, 25, '#2b2230'); gR(c, x, y + 1, 66, 21, '#15101c'); gL(c, x + 14, y - 8, x + 14, y - 1, '#555', 1); gL(c, x + 52, y - 8, x + 52, y - 1, '#555', 1);
