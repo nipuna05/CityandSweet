@@ -365,8 +365,22 @@ function drawCarGfx(c, x, y, col, driver, t, left, braking) {
   gC(c, -9, -26, 2.2, '#fff3a3'); gC(c, 9, -26, 2.2, '#fff3a3'); gC(c, -9, 28, 2, '#e03131'); gC(c, 9, 28, 2, '#e03131');
   if (braking) { gC(c, -9, 29, 5.5, '#ff2d2d55'); gC(c, 9, 29, 5.5, '#ff2d2d55'); gC(c, -9, 28, 2.6, '#ff6b6b'); gC(c, 9, 28, 2.6, '#ff6b6b'); }
   else { c.fillStyle = '#fff3a322'; c.beginPath(); c.moveTo(-12, -28); c.lineTo(-20, -60); c.lineTo(-2, -60); c.lineTo(-6, -28); c.moveTo(12, -28); c.lineTo(20, -60); c.lineTo(2, -60); c.lineTo(6, -28); c.fill(); }   // headlight beams while driving
-  if (driver) drawPerson(c, driver, -5, -1, { k: 0.5, sit: true, mood: left ? 'happy' : 'ok', t, face: 1 });
+  if (driver) drawDriverTop(c, driver, -5, 2, t, left);
   c.restore();
+}
+function drawDriverTop(c, d, x, y, t, happy) {                       // seen from above: seat, shoulders, hands on the wheel and the top of a head
+  const bob = Math.sin(t * 1.6 + (d.seed || 0)) * 0.5;
+  gR(c, x - 8, y - 6, 16, 17, '#3a3f4a', '#0004', 1); gR(c, x - 8, y + 6, 16, 5, '#2c303a');                // seat + head-rest
+  gC(c, x, y - 9, 5.2, '#22222a', '#0006', 1); gC(c, x, y - 9, 3, '#5b5b66');                               // steering wheel
+  gL(c, x - 6, y + 1, x - 3.4, y - 8, d.top, 3); gL(c, x + 6, y + 1, x + 3.4, y - 8, d.top, 3);               // arms reaching to the wheel
+  gC(c, x - 3.4, y - 8.4, 1.5, d.skin); gC(c, x + 3.4, y - 8.4, 1.5, d.skin);                                // hands
+  gE(c, x, y + 2, 8, 4.4, d.top, '#0003', 1);                                                                // shoulders
+  gC(c, x, y + 0.6 + bob, 4.6, d.skin, '#0003', 0.8);                                                         // head
+  if (d.hs === 'bald') gE(c, x, y + 0.2 + bob, 3.4, 2.2, '#ffffff22');
+  else { gE(c, x, y + 1.6 + bob, 4.8, 4.2, d.hair); if (['long', 'bun', 'pony', 'curly', 'bob'].includes(d.hs)) gE(c, x, y + 3.6 + bob, 5.2, 3.4, d.hair); if (d.hs === 'cap') { gE(c, x, y + 0.2 + bob, 5.2, 4, '#3b82c8'); gR(c, x - 4, y - 5.2 + bob, 8, 2.4, '#2f6ba8'); } }
+  gE(c, x, y - 2.2 + bob, 3.4, 1.4, d.skin);                                                                  // forehead peeking out in front of the hair
+  if (d.glasses) gL(c, x - 3, y - 1.6 + bob, x + 3, y - 1.6 + bob, '#222', 0.8);
+  if (d.hs === 'bun') gC(c, x, y + 6.6 + bob, 2, d.hair);
 }
 function drawTruckGfx(c, x, y, take, t) {
   c.save(); c.translate(x, y);
@@ -501,7 +515,7 @@ function drawPlantGfx(c, x, y, s = 1, tm = 0) {
 function drawShopBackdrop(c, T, tm) {
   // dining-room floor: checkered tiles (floor starts at y=132, the kitchen is a slim strip above it)
   CITY_STYLE = T.city || 'home';
-  const lv = T.tables >= 12 ? 5 : T.tables >= 9 ? 4 : T.tables >= 6 ? 3 : T.tables >= 4 ? 2 : 1, cityFloor = CITY_STYLE !== 'home';
+  const lv = T.royal ? 6 : T.tables >= 12 ? 5 : T.tables >= 9 ? 4 : T.tables >= 6 ? 3 : T.tables >= 4 ? 2 : 1, cityFloor = CITY_STYLE !== 'home';
   let fA = lv >= 3 ? '#f7f2e9' : '#fff4e6', fB = lv >= 3 ? '#e9e0d1' : '#fbe9d6';
   if (cityFloor) { [fA, fB] = { tokyo: ['#d8d19c', '#cfc78e'], paris: ['#f6f3ee', '#c3c3cf'], ny: ['#fdf3f1', '#f0a3a3'], berry: ['#ecd3a0', '#e2c68c'] }[CITY_STYLE] || [fA, fB]; }
   for (let j = 0, ty = 132; ty < 400; j++, ty += 34) for (let i = 0; i < 19; i++) gR(c, i * 34, ty, 34, Math.min(34, 400 - ty), (i + j) % 2 ? fB : fA);
@@ -547,6 +561,11 @@ function drawShopBackdrop(c, T, tm) {
     gL(c, rx + 10 + sw, 50, rx + 10 + sw, 62, '#555', 1.4); gC(c, rx + 10 + sw, 70, 7, '#3b3b46', '#222'); gC(c, rx + 10 + sw, 70, 4.6, '#55555f');                                // pan
   });
   if (lv >= 4) { gChandelier(c, 192, 216, tm); gChandelier(c, 442, 216, tm); if (lv >= 5) gChandelier(c, 317, 286, tm); }
+  if (lv >= 6) {                                                                // Royal Palace: gold pillars, red-and-gold carpet edge, crown over the sign, extra chandeliers
+    [8, 632].forEach(px => { gR(c, px - 7, 136, 14, 262, '#e9d38a', '#b8962e', 1.4); gR(c, px - 9, 136, 18, 7, '#c9a227'); gR(c, px - 9, 391, 18, 7, '#c9a227'); for (let k = 0; k < 8; k++) gL(c, px - 2, 150 + k * 30, px - 2, 170 + k * 30, '#fff3b0aa', 1.2); });
+    gT(c, '👑', 330, 3, 14, '#000'); gChandelier(c, 90, 300, tm); gChandelier(c, 545, 300, tm);
+    for (let x = 30; x < 610; x += 40) gP(c, [[x, 396], [x + 6, 388], [x + 12, 396]], '#c9a227');
+  }
   // furniture: cake showcase, jukebox, umbrella stand, and this season's decoration
   gShowcase(c, 619, 206, tm); gJukebox(c, 26, 207, tm, typeof isOpen === 'function' && isOpen()); gUmbrellaStand(c, 25, 272);
   { const sp = seasonNow(); if (sp === 'xmas') gXmasTree(c, 66, 240, tm); else if (sp === 'halloween') { gPumpkin(c, 62, 246, tm, 1.15); gPumpkin(c, 84, 254, tm + 1, 0.8); } else if (sp === 'spring') gCherryTree(c, 66, 238, tm); }
