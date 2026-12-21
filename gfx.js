@@ -42,7 +42,7 @@ function gTrack(e) {
 /* o: k scale · face ±1 · moving/ph walk · sit · mood · eat · carry · uni (waiter|chef|cashier|player) · t time */
 function drawPerson(c, L, x, y, o = {}) {
   const k = (o.k || 1) * (L.kid ? 0.78 : 1), uni = o.uni || null, f = L.f;
-  const sw = o.moving ? Math.sin(o.ph || 0) : 0, sit = !!o.sit, t = o.t || 0, sy = sit ? 5 : 0, skin = L.skin;
+  const sw = o.moving ? Math.sin(o.ph || 0) : 0, sk = o.sitK !== undefined ? o.sitK : (o.sit ? 1 : 0), sit = sk > 0.5, t = o.t || 0, sy = 5 * sk, skin = L.skin;
   c.save(); c.translate(x, y); c.scale(k * (o.face < 0 ? -1 : 1), k);
   gE(c, 0, 27, 11, 3.6, '#00000026');
   if (o.moving) { c.translate(0, -Math.abs(Math.sin(o.ph || 0)) * 1.8); c.translate(0, 27); c.rotate(0.07); c.translate(0, -27); }      // step bounce + lean into the walk
@@ -195,7 +195,7 @@ function drawDirtyGfx(c, x, y, n, t) {
 }
 
 /* ---------- vehicles ---------- */
-function drawCarGfx(c, x, y, col, driver, t, left) {
+function drawCarGfx(c, x, y, col, driver, t, left, braking) {
   c.save(); c.translate(x, y);
   gE(c, 0, 4, 20, 31, '#00000030');
   [[-17, -17], [17, -17], [-17, 17], [17, 17]].forEach(([wx, wy]) => gR(c, wx - 3, wy - 7, 6, 14, '#22222a'));
@@ -203,6 +203,8 @@ function drawCarGfx(c, x, y, col, driver, t, left) {
   gP(c, [[-11, -17], [11, -17], [9, -7], [-9, -7]], '#a5d8ff', '#00000044');
   gR(c, -11, -7, 22, 17, col === '#ffffff' ? '#ddd' : '#00000022'); gP(c, [[-10, 12], [10, 12], [11, 20], [-11, 20]], '#7fc3f0', '#00000044');
   gC(c, -9, -26, 2.2, '#fff3a3'); gC(c, 9, -26, 2.2, '#fff3a3'); gC(c, -9, 28, 2, '#e03131'); gC(c, 9, 28, 2, '#e03131');
+  if (braking) { gC(c, -9, 29, 5.5, '#ff2d2d55'); gC(c, 9, 29, 5.5, '#ff2d2d55'); gC(c, -9, 28, 2.6, '#ff6b6b'); gC(c, 9, 28, 2.6, '#ff6b6b'); }
+  else { c.fillStyle = '#fff3a322'; c.beginPath(); c.moveTo(-12, -28); c.lineTo(-20, -60); c.lineTo(-2, -60); c.lineTo(-6, -28); c.moveTo(12, -28); c.lineTo(20, -60); c.lineTo(2, -60); c.lineTo(6, -28); c.fill(); }   // headlight beams while driving
   if (driver) drawPerson(c, driver, -5, -1, { k: 0.5, sit: true, mood: left ? 'happy' : 'ok', t, face: 1 });
   c.restore();
 }

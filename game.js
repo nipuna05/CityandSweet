@@ -105,7 +105,7 @@ function save() { S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.st
 
 /* runtime-only state */
 const R = { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
-            cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], dirty: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
+            cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], dirty: [], pt: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
             player: { x: 300, y: 150, tx: null, ty: null, carry: null, trash: 0, face: '🙋' } };
 const QX = 30, QY = 325;
 const DOOR = { x: 442, y: 400 };      // back door in the front wall, leads to the garden outside
@@ -191,7 +191,8 @@ function claimDaily() {
 /* ---------------------------  SEATS  --------------------------- */
 // Furniture kinds. Add a 'sofa' here later (more chairs = bigger groups).
 const FURN = { table4: { name: 'Table + 4 chairs', chairs: [[-24, -4], [24, -4], [-24, 26], [24, 26]] } };
-const tablePos = i => ({ tx: 130 + (i % 4) * 125, ty: 168 + Math.floor(i / 4) * 88 });
+const ROW_Y = [168, 344, 256];          // fill order: top row, bottom row, then the middle – keeps the room balanced
+const tablePos = i => ({ tx: 130 + (i % 4) * 125, ty: ROW_Y[Math.floor(i / 4)] });
 function rebuildSeats() {            // only appends – existing seats keep their customers
   for (let i = R.tables.length; i < S.tables; i++) {
     const { tx, ty } = tablePos(i), t = { i, tx, ty, kind: 'table4', seats: [] };
@@ -283,7 +284,7 @@ function moveToward(e, tx, ty, sp, dt) {
 function leave(c, angry) {
   c.alive = false; c.state = 'leaving'; c.tx = -40; c.ty = 300; c.angry = angry;
   if (c.seat) { c.seat.cust = null; c.seat = null; }
-  if (angry) { rate(false); float(c.x, c.y - 30, '😠', '#c92a2a'); }
+  if (angry) { rate(false); float(c.x, c.y - 30, '😠', '#c92a2a'); burst('anger', c.x + 8, c.y - 34, 2); }
 }
 function updateCustomers(dt) {
   const queued = R.custs.filter(c => c.state === 'queue');
@@ -320,7 +321,26 @@ function sale(c, mult) {
   const happy = c.pat > c.maxPat * 0.45;
   const pay = priceOf(c.item) * (happy ? 1.1 : 1) * mult;
   gain(Math.round(pay * 10) / 10, c.x, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
+  burst('coin', c.x, c.y - 12, 4); if (happy) burst('heart', c.x, c.y - 26, 3);
   if (c.takeaway || !c.seat) { if (S.bin.owned) S.bin.waste += 1; } else addDirty(c.seat);   // dine-in leaves dishes on the table
+}
+/* little visual rewards: coins, hearts, anger puffs, exhaust */
+function burst(type, x, y, n = 4) {
+  for (let i = 0; i < n; i++) R.pt.push({ type, x: x + rnd(-6, 6), y, vx: rnd(-26, 26), vy: rnd(-90, -45), t: 0, life: rnd(0.7, 1.15), r: rnd(3, 5) });
+}
+function updateParticles(dt) {
+  R.pt.forEach(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.type === 'puff' ? -6 : 130) * dt; });
+  R.pt = R.pt.filter(p => p.t < p.life);
+}
+function drawParticles(tm) {
+  R.pt.forEach(p => {
+    const a = Math.max(0, 1 - p.t / p.life); ctx.globalAlpha = a;
+    if (p.type === 'coin') { const w = Math.abs(Math.cos(p.t * 12)) * 4 + 1; ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = '#e67700'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(p.x, p.y, w, 4.5, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+    else if (p.type === 'heart') { const r = p.r; ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(p.x - r * 0.5, p.y, r * 0.55, 0, 7); ctx.arc(p.x + r * 0.5, p.y, r * 0.55, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(p.x - r * 1.02, p.y + r * 0.2); ctx.lineTo(p.x, p.y + r * 1.5); ctx.lineTo(p.x + r * 1.02, p.y + r * 0.2); ctx.fill(); }
+    else if (p.type === 'anger') { txt('💢', p.x, p.y, 14); }
+    else if (p.type === 'puff') { ctx.fillStyle = '#e9ecef'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + p.t * 7, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  });
 }
 function addDirty(st) {
   if (st.dirty) { st.dirty.n++; return; }
@@ -486,13 +506,14 @@ function updateDrive(dt) {
   line.forEach((c, i) => {
     const slotY = WIN_Y + i * CAR_GAP;
     moveToward(c, CAR_X, slotY, 95, dt);
+    if ((c.v || 0) > 40 && Math.random() < dt * 9) R.pt.push({ type: 'puff', x: c.x + rnd(-7, 7), y: c.y + 32, vx: rnd(-6, 6), vy: rnd(8, 22), t: 0, life: 0.8, r: 3 });
     const stopped = Math.abs(c.y - slotY) < 3;
     if (stopped && i <= 1 && !c.ordered) { c.ordered = true; R.jobs.push({ id: R.jid++, item: c.item, car: c, prog: 0, active: false }); }   // orders at the speaker
     if (c.state === 'handover') {
       c.ht += dt;
       if (c.ht >= 1.2) {
         const pay = priceOf(c.item) * 1.1;
-        gain(Math.round(pay * 10) / 10, c.x - 30, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
+        gain(Math.round(pay * 10) / 10, c.x - 30, c.y - 20); addXp(c.item.xp); S.served++; rate(true); burst('coin', c.x, c.y - 10, 4); burst('heart', c.x, c.y - 24, 2);
         if (S.bin.owned) S.bin.waste += 0.5;
         c.left = true; c.state = 'leave';
       }
@@ -607,6 +628,10 @@ function separatePeople(dt) {
     const dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy);          // step around the player (the player is never pushed)
     if (d < gap && d > 0.01) { const p = (gap - d) * k * 2 / d; a.x += dx * p; a.y += dy * p; }
   }
+  list.forEach(e => R.tables.forEach(t => {                                  // a shove must never push anybody into a table
+    const cx = t.tx, cy = t.ty + 13, ex = (e.x - cx) / 31, ey = (e.y - cy) / 20, v = ex * ex + ey * ey;
+    if (v < 1 && v > 1e-4) { const q = 1 / Math.sqrt(v); e.x = cx + ex * 31 * q; e.y = cy + ey * 20 * q; }
+  }));
 }
 
 /* ---------------------------  MAIN UPDATE  --------------------------- */
@@ -618,7 +643,7 @@ function update(dt) {
   }
   updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateTruck(dt); updateEconomy(dt);
   S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
-  separatePeople(dt);
+  separatePeople(dt); updateParticles(dt);
   R.fx.forEach(f => { f.t += dt; f.y -= 22 * dt; }); R.fx = R.fx.filter(f => f.t < 1.4);
 }
 
@@ -721,6 +746,7 @@ function draw() {
   ctx.fillStyle = '#ffffff88'; for (let y = 10; y < H; y += 40) ctx.fillRect(728, y, 8, 20);
   drawOutside(tm);
   drawShopBackdrop(ctx, T, tm);
+  [[70, 5], [520, 5]].forEach(([wx], i) => { const sh = Math.sin(tm * 0.5 + i) * 6; ctx.fillStyle = 'rgba(255,244,190,0.11)'; ctx.beginPath(); ctx.moveTo(wx + 4, 36); ctx.lineTo(wx + 48, 36); ctx.lineTo(wx + 120 + sh, 250); ctx.lineTo(wx + 30 + sh, 250); ctx.fill(); });   // sunbeams through the windows
   ctx.strokeStyle = '#d9a37b'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 638, 398);
   drawFront();
   emo(T.sign, 40, 22, 28); txt(T.name + ' – Lv ' + S.level, 330, 22, 16, '#d6336c');
@@ -729,7 +755,7 @@ function draw() {
   for (const [k, m] of Object.entries(MACH)) {
     const lv = S.mach[k], q = R.jobs.filter(j => j.item.m === k), act = q.filter(j => j.active);
     ctx.globalAlpha = lv ? 1 : 0.3; drawMachineGfx(ctx, k, m.x, 84, lv, act.length > 0, tm); ctx.globalAlpha = 1;
-    txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts' })[k] + (lv ? ' L' + lv : ''), m.x, 138, 10, '#6b4a2f');
+    ctx.fillStyle = '#000000aa'; ctx.fillRect(m.x - 31, 112, 62, 12); txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts' })[k] + (lv ? ' L' + lv : ''), m.x, 118, 9, '#ffffff');
     if (!lv) { txt('🔒 Lv ' + m.unlock, m.x, 84, 12, '#5b3a1e'); continue; }
     act.forEach((j, i) => bar(m.x, 40 - i * 6, 60, j.prog / j.item.time, '#37b24d'));
     if (q.length) { ctx.fillStyle = '#e03131'; ctx.beginPath(); ctx.arc(m.x + 38, 52, 9, 0, 7); ctx.fill(); txt(q.length, m.x + 38, 52, 11, '#fff'); }
@@ -755,8 +781,9 @@ function draw() {
     Dr.push({ y: c.y, f: () => {
       gTrack(c);
       const sit = !!c.seat && ['needOrder', 'waiting', 'eating'].includes(c.state), r = c.pat / c.maxPat;
+      c.sk = (c.sk || 0) + ((sit ? 1 : 0) - (c.sk || 0)) * 0.22;
       const mood = c.state === 'leaving' ? (c.angry ? 'angry' : 'happy') : c.state === 'eating' ? 'happy' : r < 0.3 ? 'sad' : 'ok';
-      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, ph: c.ph, face: c.fc || 1, back: c.bk && !sit, sit, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
+      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, ph: c.ph, face: c.fc || 1, back: c.bk && !sit, sit, sitK: c.sk, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
       if (c.bag) { ctx.fillStyle = '#ff6b9d'; ctx.fillRect(c.x + 8, c.y + 6, 9, 11); ctx.fillStyle = '#fff'; ctx.fillRect(c.x + 10, c.y + 9, 5, 3); ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x + 12.5, c.y + 6, 3, Math.PI, 0); ctx.stroke(); }
     } });
   });
@@ -783,15 +810,17 @@ function draw() {
     if (tg) emo('👇', tg.x, tg.y - (tg.cust ? 46 : 36) + Math.sin(tm * 7) * 5, 22); }
   R.custs.forEach(c => {
     if (['queue', 'walkSeat', 'walkTake', 'needOrder', 'waiting'].includes(c.state)) bar(c.x, c.y - 30, 30, c.pat / c.maxPat, c.pat / c.maxPat > 0.5 ? '#37b24d' : c.pat / c.maxPat > 0.25 ? '#f59f00' : '#e03131');
-    if (c.state === 'needOrder') { drawBubble(ctx, c.x + 4, c.y - 52, 15, 1 + Math.sin(tm * 8) * 0.08); drawItem(c.item, c.x + 4, c.y - 52, 20); emo('🔔', c.x + 22, c.y - 66, 12); }
-    if (c.state === 'waiting') { drawBubble(ctx, c.x + 4, c.y - 52, 13, 1); drawItem(c.item, c.x + 4, c.y - 52, 17); }
+    if (c.bst !== c.state) { c.bst = c.state; c.bt = tm; }
+    const pp = Math.min(1, (tm - (c.bt || 0)) / 0.35), sc = pp < 1 ? 1 + 2.70158 * Math.pow(pp - 1, 3) + 1.70158 * Math.pow(pp - 1, 2) : 1;      // ease-out-back pop
+    if (c.state === 'needOrder') { drawBubble(ctx, c.x + 4, c.y - 52, 15 * sc, 1 + Math.sin(tm * 8) * 0.08); drawItem(c.item, c.x + 4, c.y - 52, 20 * sc); emo('🔔', c.x + 22, c.y - 66 + Math.sin(tm * 10) * 1.5, 12 * sc); }
+    if (c.state === 'waiting') { drawBubble(ctx, c.x + 4, c.y - 52, 13 * sc, 1); drawItem(c.item, c.x + 4, c.y - 52, 17 * sc); }
   });
   // drive-in kiosk, cars, fertilizer lorry
   drawDriveWindow(ctx);
   if (S.drive.owned) { txt('DRIVE-IN', 766, 100, 12, '#fff'); txt(S.drive.on ? 'OPEN' : 'CLOSED', 766, 115, 11, S.drive.on ? '#8ce99a' : '#ffa8a8'); }
   else { txt('🔒 Drive-in', 766, 100, 12, '#ddd'); txt('Lv4 + $1000 earned', 766, 116, 10, '#ddd'); }
   R.cars.forEach(c => {
-    drawCarGfx(ctx, c.x, c.y, c.col, c.driver, tm, c.left);
+    drawCarGfx(ctx, c.x, c.y, c.col, c.driver, tm, c.left, !c.left && Math.abs(c.v || 0) < 14);
     if (!c.left) {
       bar(c.x, c.y - 40, 40, c.pat / 80, '#37b24d');
       if (c.state === 'handover') { const f = Math.min(1, c.ht / 0.9); drawItem(c.item, 664 + (c.x - 20 - 664) * f, c.y - 4 - Math.sin(f * Math.PI) * 10, 20); }
@@ -805,6 +834,11 @@ function draw() {
       for (let i = 0; i < 3; i++) { const f = ((T2.t * 1.6 + i / 3) % 1); emo('🌱', BOOTH.x + 36 + (T2.x - 28 - BOOTH.x - 36) * f, BOOTH.y + 6 - Math.sin(f * Math.PI) * 10, 14); }
       bar(T2.x, T2.y - 56, 50, T2.t / T2.dur, '#2b8a3e'); txt(`🌱 ${T2.take}`, T2.x, T2.y - 66, 11, '#2b8a3e');
     } else if (T2.state === 'arrive') txt('Fertilizer buyer', T2.x, T2.y - 54, 10, '#fff');
+  }
+  drawParticles(tm);
+  if (ctx.createRadialGradient) {                                          // soft vignette
+    const g = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.45, W * 0.45, H * 0.5, W * 0.75);
+    if (g && g.addColorStop) { g.addColorStop(0, 'rgba(60,20,40,0)'); g.addColorStop(1, 'rgba(60,20,40,0.22)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   }
   R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 15, f.col); ctx.globalAlpha = 1; });
 }
@@ -894,6 +928,9 @@ function syncBtns() {
     : need1 ? 'Walk up to a customer with a 🔔 bubble to take their order (waiters help too).'
     : R.ready.length ? 'An order is ready! Walk to the PICK-UP counter, grab it, then serve the customer.'
     : 'You are the 🙋 – move with arrow keys / WASD / the on-screen D-pad. Take orders and serve food yourself!';
+  const q = R.custs.filter(c => c.state === 'queue').length, ordering = R.custs.filter(c => c.state === 'needOrder').length, dirty = dirtyTotal();
+  const chip = (ic, label, n, warn) => `<span class="chip${warn ? ' warn' : ''}">${ic} ${label} <b>${n}</b></span>`;
+  $('#status').innerHTML = chip('🚪', 'Waiting', q, q >= 4) + chip('🔔', 'Need order', ordering, ordering >= 3) + chip('🍳', 'Cooking', R.jobs.length, R.jobs.length >= 8) + chip('🛎️', 'Ready', R.ready.length, R.ready.length >= 4) + chip('🍽️', 'Dirty', dirty, dirty >= 6) + chip('🚗', 'Cars', R.cars.length, false) + chip('🧽', 'Clean', Math.round(cleanliness() * 100) + '%', cleanliness() < 0.6);
   const g = GOALS[S.goal];
   $('#goal').textContent = g ? `🎯 Goal ${S.goal + 1}/${GOALS.length}: ${g.t}  (reward $${fmt(g.r)})` : '🏆 All goals complete - keep growing your empire!';
 }
