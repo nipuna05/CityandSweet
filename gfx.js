@@ -46,10 +46,11 @@ function drawPerson(c, L, x, y, o = {}) {
   const sw = o.moving ? Math.sin(o.ph || 0) : 0, sk = o.sitK !== undefined ? o.sitK : (o.sit ? 1 : 0), sit = sk > 0.5, t = o.t || 0, sy = 5 * sk, skin = L.skin;
   c.save(); c.translate(x, y); c.scale(k * (o.face < 0 ? -1 : 1), k);
   gE(c, 0, 27, 11, 3.6, '#00000026');
-  const sd = o.moving ? (o.side || 0) : 0, ph0 = o.ph || 0;
+  const sd = (o.moving || sit) ? (o.side || 0) : 0, ph0 = o.ph || 0, seed = L.seed || 0, backSit = sit && o.back;
   if (sd > 0.02) c.scale(1 - 0.2 * sd, 1);
   if (o.moving) { c.translate(0, -Math.abs(Math.sin(o.ph || 0)) * 1.8); c.translate(0, 27); c.rotate(0.07); c.translate(0, -27); }      // step bounce + lean into the walk
-  else if (!sit) c.translate(0, Math.sin(t * 2 + (L.seed || 0)) * 0.5);                                                                // idle breathing
+  else if (!sit) c.translate(Math.sin(t * 1.1 + seed * 7) * 0.8, Math.sin(t * 2 + seed) * 0.5);                                        // idle: breathing + weight shift
+  else if (o.eat) c.translate(0, 0.8 + Math.sin(t * 6) * 0.5);                                                                         // seated: lean in over the plate
   const dressUni = f && (uni === 'waiter' || uni === 'cashier' || uni === 'chef');
   const skirt = dressUni || (f && L.skirt && uni !== 'player' && uni !== 'packer' && uni !== 'cleaner');
   const topCol = { waiter: '#ffffff', chef: '#ffffff', cashier: '#4c6ef5', player: '#ff6b9d', packer: '#ffffff', cleaner: '#1098ad' }[uni] || L.top;
@@ -68,13 +69,15 @@ function drawPerson(c, L, x, y, o = {}) {
       if (sd > 0.02) { const sx = 7.5 * Math.sin(phs), sfy = 25 - 5.2 * Math.max(0, Math.cos(phs)); fx += (sx - fx) * sd; fy += (sfy - fy) * sd; }
       gL(c, s * 3 * (1 - sd) + s * 0.8 * sd, hipY, fx, fy - 2, legCol, 4.6); gE(c, fx + (s * 0.6) * (1 - sd) + 2 * sd, fy, 3.5 + 1.2 * sd, 2.1, '#3b2a2a');
     }
+  } else if (backSit) {
+    gR(c, -6.5, hipY, 13, 4, legCol);
   } else {
     gR(c, -6, hipY + 1, 12, 4.5, legCol);
     for (const s of [-1, 1]) { gR(c, s * 3.6 - 1.8, hipY + 3, 3.6, 8, legCol); gE(c, s * 3.6, hipY + 12, 3.4, 2, '#3b2a2a'); }
   }
   // torso / dress
   if (skirt) {
-    gP(c, [[-6, ty0], [6, ty0], [13, ty0 + 23], [-13, ty0 + 23]], skirtCol, '#00000022');
+    { const sl = sit ? 15 : 23, sw2 = sit ? 9.5 : 13; gP(c, [[-6, ty0], [6, ty0], [sw2, ty0 + sl], [-sw2, ty0 + sl]], skirtCol, '#00000022'); }
     if (!dressUni) gR(c, -6, ty0, 12, 8, topCol);
   } else {
     gR(c, -6.5, ty0, 13, 15, topCol); gR(c, -6.5, ty0 + 12, 13, 2.5, '#00000026');
@@ -94,7 +97,13 @@ function drawPerson(c, L, x, y, o = {}) {
     let hx = s * 9.5 + (o.moving ? s * 0.8 : 0), hy = shY + 9 - s * sw * 4.2;
     if (sd > 0.02) { const as = -7 * Math.sin(ph0 + (s > 0 ? 0 : Math.PI)); hx += (as + s * 1 - hx) * sd; hy += ((shY + 9 - Math.abs(as) * 0.25) - hy) * sd; }
     if (o.carry) { hx = s * 6.5; hy = shY + 8; }
-    if (sit) { hx = s * 7.5; hy = shY + 10; }
+    if (sit) { hx = s * 7.5; hy = shY + 10; if (backSit) { hx = s * 9; hy = shY + 3; } else if (!o.eat) { hx = s * 6 - (s * 1.5); hy = shY + 9; } }
+    else if (!o.moving && !o.carry && !uni && !o.eat) {                      // standing around: a few relaxed poses, impatient guests wave
+      const pose = Math.floor(seed * 997) % 3;
+      if (o.mood === 'sad' && s === 1) { hx = 9.5 + Math.sin(t * 9) * 1.5; hy = shY - 7 + Math.sin(t * 9) * 1.2; }
+      else if (pose === 1) { hx = s * 5; hy = shY + 9.5; }                      // hands on hips
+      else if (pose === 2) { hx = -s * 3; hy = shY + 6.5; }                      // arms crossed
+    }
     if (o.eat && s === 1) { hx = 3.2; hy = hy0 + 4 + Math.sin(t * 6) * 1.2; }
     gL(c, s * 6 * (1 - 0.6 * sd), shY, hx, hy, topCol === '#ffffff' && uni !== 'waiter' && uni !== 'chef' ? '#ddd' : topCol, 4.4); gC(c, hx, hy, 2.5, skin);
   }
@@ -137,6 +146,7 @@ function drawPerson(c, L, x, y, o = {}) {
     gR(c, -7.5, hy0 - 9, 15, 6, '#fff'); gC(c, -4.5, hy0 - 10, 4.6, '#fff', '#0002'); gC(c, 4.5, hy0 - 10, 4.6, '#fff', '#0002'); gC(c, 0, hy0 - 13, 5.4, '#fff', '#0002');
     gR(c, -7.5, hy0 - 5, 15, 2.2, '#e0e0e8');
   }
+  if (backSit) { gR(c, -9.5, 8, 19, 6, '#8a5a2b'); gR(c, -9.5, 8, 19, 1.8, '#b0743f'); gR(c, -9.5, 13, 19, 1, '#00000030'); }          // seen from behind: the chair back hides the lower body
   c.restore();
 }
 

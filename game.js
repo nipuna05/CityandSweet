@@ -937,7 +937,8 @@ function draw() {
       const sit = !!c.seat && ['needOrder', 'waiting', 'eating'].includes(c.state), r = c.pat / c.maxPat;
       c.sk = (c.sk || 0) + ((sit ? 1 : 0) - (c.sk || 0)) * 0.22;
       const mood = c.state === 'leaving' ? (c.angry ? 'angry' : 'happy') : c.state === 'eating' ? 'happy' : r < 0.3 ? 'sad' : 'ok';
-      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, side: c.sd, ph: c.ph, face: c.fc || 1, back: c.bk && !sit, sit, sitK: c.sk, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
+      const stt = c.seat, rear = sit && stt && stt.y > stt.ty + 12, toward = stt ? (stt.tx > stt.x ? 1 : -1) : 1;           // front-row chairs: we see their back; back-row: 3/4 turned to the table
+      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, side: sit ? 0.55 : c.sd, ph: c.ph, face: sit ? toward : (c.fc || 1), back: sit ? rear : (c.bk && !sit), sit, sitK: c.sk, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
       if (c.bag) { ctx.fillStyle = '#ff6b9d'; ctx.fillRect(c.x + 8, c.y + 6, 9, 11); ctx.fillStyle = '#fff'; ctx.fillRect(c.x + 10, c.y + 9, 5, 3); ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x + 12.5, c.y + 6, 3, Math.PI, 0); ctx.stroke(); }
     } });
   });
