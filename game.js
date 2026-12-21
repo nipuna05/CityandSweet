@@ -104,9 +104,12 @@ function save() { S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.st
 
 /* runtime-only state */
 const R = { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
-            cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
-            player: { x: 300, y: 175, tx: null, ty: null, carry: null, face: '🙋' } };
+            cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], dirty: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
+            player: { x: 300, y: 175, tx: null, ty: null, carry: null, trash: 0, face: '🙋' } };
 const QX = 30, QY = 325;
+const DOOR = { x: 470, y: 400 };      // back door in the front wall, leads to the garden outside
+const BIN = { x: 530, y: 456 };       // dustbin outside (eco corner)
+const BOOTH = { x: 598, y: 452 };     // fertilizer boutique outside
 const TK = { x: 604, y: 305 };   // take-away counter: customers stand at y = TK.y + slot * 30
 
 /* ---------------------------  DERIVED  --------------------------- */
@@ -250,6 +253,13 @@ function spawnGroup() {
   }
   return n;
 }
+// Walk between inside (y < 400) and outside (y > 400) only through the back door
+function walkTo(e, tx, ty, sp, dt) {
+  const inside = e.y < 398, tgtOut = ty > 402;
+  if (inside && tgtOut && Math.abs(e.x - DOOR.x) > 26) { moveToward(e, DOOR.x, 372, sp, dt); return false; }
+  if (!inside && !tgtOut && Math.abs(e.x - DOOR.x) > 26) { moveToward(e, DOOR.x, 424, sp, dt); return false; }
+  return moveToward(e, tx, ty, sp, dt);
+}
 function moveToward(e, tx, ty, sp, dt) {
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
   if (d < 2) return true;
@@ -295,7 +305,21 @@ function sale(c, mult) {
   const happy = c.pat > c.maxPat * 0.45;
   const pay = priceOf(c.item) * (happy ? 1.1 : 1) * mult;
   gain(Math.round(pay * 10) / 10, c.x, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
-  if (S.bin.owned) S.bin.waste += 1;
+  if (c.takeaway || !c.seat) { if (S.bin.owned) S.bin.waste += 1; } else addDirty(c.seat);   // dine-in leaves dishes on the table
+}
+function addDirty(st) {
+  if (st.dirty) { st.dirty.n++; return; }
+  const cx = st.tx, cy = st.ty + 12;
+  const d = { x: cx + (st.x - cx) * 0.55, y: cy + (st.y - cy) * 0.55, n: 1, claimed: null, seat: st };
+  st.dirty = d; R.dirty.push(d);
+}
+const dirtyTotal = () => R.dirty.reduce((a, d) => a + d.n, 0);
+const cleanliness = () => Math.max(0, 1 - 0.08 * dirtyTotal());
+function takeDirty(list) { R.dirty = R.dirty.filter(d => !list.includes(d)); list.forEach(d => { if (d.seat) d.seat.dirty = null; }); }
+function dumpTrash(n, x, y) {
+  if (S.bin.owned) S.bin.waste += n;
+  S.cleaned = (S.cleaned || 0) + n; addXp(Math.max(1, Math.round(n * 0.5)));
+  float(x, y - 20, (S.bin.owned ? '♻️ +' : '🗑️ ') + n, '#2b8a3e'); snd('pop');
 }
 function takeOrder(c) {
   if (c.state !== 'needOrder') return;
@@ -339,6 +363,8 @@ function finishJob(j) {
 
 /* ---------------------------  WAITERS  --------------------------- */
 function runOf(s, init) { if (!s.run) Object.defineProperty(s, 'run', { value: init, enumerable: false, writable: true }); return s.run; }
+const AISLES = [];   // walkways between the table rows, where idle waiters patrol
+[110, 230, 350, 470, 590].forEach(x => [170, 255, 332].forEach(y => AISLES.push([x, y])));
 const HOME = { x: 440, y: 168 };
 const trayCap = s => 1 + (s.tray || 0);
 const trayCost = s => Math.round(150 * Math.pow(2, s.tray || 0));
@@ -355,14 +381,22 @@ function waiterTick(s, dt) {
   switch (w.state) {
     case 'idle': {
       if (w.load.length) { w.state = 'toTable'; break; }
-      const r = R.ready.find(r => !r.claimed);
+      // every waiter takes the job nearest to *them*, so the team spreads out instead of queueing behind one person
+      const near = list => list.reduce((b, o) => (!b || Math.hypot(o.x - w.x, o.y - w.y) < Math.hypot(b.x - w.x, b.y - w.y) ? o : b), null);
+      const r = near(R.ready.filter(r => !r.claimed));
       if (r) { r.claimed = s; w.job = r; w.state = 'toPass'; break; }
-      const c = R.custs.find(c => c.state === 'needOrder' && !c.claimed);
+      const c = near(R.custs.filter(c => c.state === 'needOrder' && !c.claimed));
       if (c) { c.claimed = s; w.cust = c; w.state = 'toCust'; break; }
-      moveToward(w, HOME.x + (s.id % 5) * 22 - 40, HOME.y, sp, dt); break;
+      const dd = near(R.dirty.filter(d => !d.claimed || !S.staff.includes(d.claimed)));
+      if (dd) { dd.claimed = s; w.dirt = dd; w.state = 'toDirty'; break; }
+      // nothing to do: patrol the aisles looking for guests who need help
+      w.wt = (w.wt === undefined ? 0 : w.wt) - dt;
+      if (!w.wp || w.wt <= 0) { w.wp = pick(AISLES); w.wt = rnd(4, 8); }
+      if (walkTo(w, w.wp[0], w.wp[1], sp * 0.6, dt)) { w.wt = Math.min(w.wt, rnd(0.6, 1.6)); }
+      break;
     }
     case 'toPass':
-      if (moveToward(w, w.job.x, w.job.y + 24, sp, dt)) {
+      if (walkTo(w, w.job.x, w.job.y + 24, sp, dt)) {
         // grab several finished items in one trip (closest to the first customer first)
         const first = w.job, fc = first.cust;
         const pool = R.ready.filter(r => r === first || !r.claimed).sort((x, y) =>
@@ -377,10 +411,20 @@ function waiterTick(s, dt) {
       w.load = w.load.filter(r => r.cust.state === 'waiting');
       if (!w.load.length) { w.state = 'idle'; break; }
       const t = w.load.map(r => r.cust).sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0];
-      moveToward(w, t.x, t.y - 30, sp, dt); break;
+      walkTo(w, t.x, t.y - 30, sp, dt); break;
     }
+    case 'toDirty':
+      if (!R.dirty.includes(w.dirt)) { w.state = 'idle'; w.dirt = null; break; }
+      if (walkTo(w, w.dirt.x, w.dirt.y + 12, sp, dt)) {
+        const near = R.dirty.filter(d => d === w.dirt || ((!d.claimed || d.claimed === s) && Math.hypot(d.x - w.dirt.x, d.y - w.dirt.y) < 110));
+        const take = []; let n = 0;
+        near.forEach(d => { if (n + d.n <= 3 * cap || !take.length) { take.push(d); n += d.n; } });
+        takeDirty(take); w.trash = n; w.dirt = null; w.state = 'toBin';
+      } break;
+    case 'toBin':
+      if (walkTo(w, BIN.x, BIN.y - 14, sp, dt)) { dumpTrash(w.trash, w.x, w.y); s.served += 0; w.trash = 0; w.state = 'idle'; } break;
     case 'toCust':
-      if (moveToward(w, w.cust.x, w.cust.y - 30, sp, dt)) {
+      if (walkTo(w, w.cust.x, w.cust.y - 30, sp, dt)) {
         // take orders from several nearby guests at once
         const near = R.custs.filter(c => c !== w.cust && c.state === 'needOrder' && (!c.claimed || c.claimed === s) && Math.hypot(c.x - w.cust.x, c.y - w.cust.y) < 95)
           .sort((a, b) => Math.hypot(a.x - w.cust.x, a.y - w.cust.y) - Math.hypot(b.x - w.cust.x, b.y - w.cust.y)).slice(0, cap - 1);
@@ -473,8 +517,10 @@ function updatePlayer(dt) {
   const dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   const dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (dx || dy) { const l = Math.hypot(dx, dy); P.x += dx / l * sp * dt; P.y += dy / l * sp * dt; P.tx = null; }
-  else if (P.tx !== null && moveToward(P, P.tx, P.ty, sp, dt)) P.tx = null;
-  P.x = Math.max(14, Math.min(626, P.x)); P.y = Math.max(60, Math.min(392, P.y));
+  else if (P.tx !== null && walkTo(P, P.tx, P.ty, sp, dt)) P.tx = null;
+  const oy = P.y - (dy ? dy / Math.hypot(dx, dy) * sp * dt : 0);
+  P.x = Math.max(14, Math.min(626, P.x)); P.y = Math.max(60, Math.min(482, P.y));
+  if (P.y > 392 && P.y < 410 && Math.abs(P.x - DOOR.x) > 30) P.y = oy <= 400 ? 392 : 410;   // the wall: only the back door lets you through
   if (P.carry && !P.carry.cust.alive) P.carry = null;
   if (!P.carry) {
     const r = R.ready.find(q => Math.hypot(q.x - P.x, q.y - P.y) < 34);
@@ -484,6 +530,11 @@ function updatePlayer(dt) {
     const c = P.carry.cust;
     if (c.state === 'waiting' && Math.hypot(c.x - P.x, c.y - P.y) < 40) { deliver(c); P.carry = null; float(c.x, c.y - 34, '🏃 served'); snd('pop'); }
   }
+  if (P.trash < 6) {
+    const got = R.dirty.filter(d => Math.hypot(d.x - P.x, d.y - P.y) < 34);
+    if (got.length) { P.trash += got.reduce((a, d) => a + d.n, 0); takeDirty(got); snd('pop'); }
+  }
+  if (P.trash > 0 && Math.hypot(BIN.x - P.x, BIN.y - P.y) < 46) { dumpTrash(P.trash, P.x, P.y); P.trash = 0; }
   R.custs.forEach(c => { if (c.state === 'needOrder' && Math.hypot(c.x - P.x, c.y - P.y) < 40) { takeOrder(c); float(c.x, c.y - 34, '📝'); } });
 }
 
@@ -491,7 +542,7 @@ function updatePlayer(dt) {
 function update(dt) {
   R.spawnT -= dt;
   if (R.spawnT <= 0) {
-    const f = tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
+    const f = (0.6 + 0.4 * cleanliness()) * tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
     const n = spawnGroup(); R.spawnT = rnd(3.5, 6) * Math.max(1, n * 0.8) / f;
   }
   updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateEconomy(dt);
@@ -501,9 +552,48 @@ function update(dt) {
 
 /* ---------------------------  DRAWING  --------------------------- */
 const FONT = s => `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
-function emo(t, x, y, s = 26) { ctx.font = FONT(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
+function emo(t, x, y, s = 26) { ctx.fillStyle = '#000'; ctx.font = FONT(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
 function txt(t, x, y, s = 12, col = '#4a3340', al = 'center') { ctx.font = `700 ${s}px "Segoe UI",sans-serif`; ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
 function bar(x, y, w, p, col) { ctx.fillStyle = '#0003'; ctx.fillRect(x - w / 2, y, w, 4); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, p)), 4); }
+/* Staff sprites: waitresses wear a dress + apron, waiters a vest, bow tie and trousers; chefs a coat and hat; cashiers blue */
+function drawStaffOn(c, s, ox, oy, k = 1) {
+  const f = isFemale(s), r = s.role, skin = '#f3c9a5';
+  c.save(); c.translate(ox, oy); c.scale(k, k);
+  const poly = (pts, col) => { c.fillStyle = col; c.strokeStyle = '#0003'; c.lineWidth = 1; c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.closePath(); c.fill(); c.stroke(); };
+  const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  rect(-5, 18, 4, 7, f ? skin : '#33334d'); rect(1, 18, 4, 7, f ? skin : '#33334d');        // legs
+  rect(-6, 24, 5, 3, '#3b2a2a'); rect(1, 24, 5, 3, '#3b2a2a');                              // shoes
+  if (f) {                                                                                  // ---- dress
+    const dress = { waiter: '#e8567a', chef: '#ffffff', cashier: '#4c6ef5' }[r];
+    poly([[-6, -3], [6, -3], [14, 20], [-14, 20]], dress);
+    if (r === 'waiter') { poly([[-4, 3], [4, 3], [7, 19], [-7, 19]], '#ffffff'); rect(-1.5, 3, 3, 16, '#ffd6e0'); }   // apron
+    else if (r === 'chef') { c.fillStyle = '#ccc'; [2, 8, 14].forEach(y => { c.beginPath(); c.arc(0, y, 1.3, 0, 7); c.fill(); }); }
+    else { poly([[-4, 3], [4, 3], [7, 19], [-7, 19]], '#dbe4ff'); }
+    poly([[-5, -3], [0, 3], [5, -3]], '#ffffff');                                           // collar
+  } else {                                                                                  // ---- shirt + trousers
+    rect(-6, 10, 12, 10, '#33334d'); c.fillStyle = '#0004'; c.fillRect(-0.5, 12, 1, 8);
+    rect(-6, -3, 12, 14, { waiter: '#ffffff', chef: '#ffffff', cashier: '#4c6ef5' }[r]);
+    if (r === 'waiter') { rect(-6, -3, 4, 14, '#22222e'); rect(2, -3, 4, 14, '#22222e'); poly([[0, -2], [-4, -4], [-4, 1]], '#e03131'); poly([[0, -2], [4, -4], [4, 1]], '#e03131'); }   // vest + bow tie
+    else if (r === 'chef') { c.fillStyle = '#ccc'; [1, 6].forEach(y => { c.beginPath(); c.arc(0, y, 1.3, 0, 7); c.fill(); }); }
+    else poly([[0, -3], [-2, 2], [0, 11], [2, 2]], '#ffffff');
+  }
+  c.fillStyle = skin; [-9, 9].forEach(ax => { c.beginPath(); c.arc(ax, 6, 3, 0, 7); c.fill(); });    // hands
+  c.font = '22px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#000'; c.fillText(f ? '👩' : '👨', 0, -14);                                   // head
+  if (r === 'chef') { c.fillStyle = '#fff'; c.strokeStyle = '#0003'; [[-5, -33, 5], [5, -33, 5], [0, -37, 6]].forEach(([hx, hy, hr]) => { c.beginPath(); c.arc(hx, hy, hr, 0, 7); c.fill(); c.stroke(); }); c.fillRect(-8, -33, 16, 8); }
+  c.restore();
+}
+const _icons = {};
+function staffIcon(s) {                       // small portrait for the staff list
+  const key = s.role + (isFemale(s) ? 'f' : 'm');
+  if (_icons[key]) return _icons[key];
+  try {
+    const cn = document.createElement('canvas'); cn.width = 52; cn.height = 64;
+    drawStaffOn(cn.getContext('2d'), s, 26, 38, 1.4);
+    return (_icons[key] = cn.toDataURL());
+  } catch (e) { return ''; }
+}
+
 /* Serving visuals: juices in a cup with the fruit on it, salads in a bowl, everything else on a plate */
 const CUP = { orange: ['#ffa94d', '🍊'], apple: ['#f6d55c', '🍎'], mixed: ['#ff7aa2', '🍍'] };
 function drawItem(it, x, y, size = 24) {
@@ -527,6 +617,71 @@ function drawItem(it, x, y, size = 24) {
   ctx.beginPath(); ctx.ellipse(x, y + 9 * k, 13 * k, 5 * k, 0, 0, 7); ctx.fill(); ctx.stroke();
   emo(it.e, x, y, size * 0.85);
 }
+const OUT_SLOTS = [];
+for (let x = 24; x <= 420; x += 30) OUT_SLOTS.push([x, 424]);
+for (let x = 530; x <= 640; x += 28) OUT_SLOTS.push([x, 424]);
+for (let x = 170; x <= 480; x += 30) OUT_SLOTS.push([x, 484]);
+const DECO_ORDER = ['statue', 'fountain', 'tree', 'lamp', 'bench', 'flower'];
+const DECO_SIZE = { flower: 20, tree: 32, lamp: 28, bench: 22, fountain: 44, statue: 44 };
+function drawOutside(tm) {
+  // grass + stone footpath + door path
+  ctx.fillStyle = '#b9e29c'; ctx.fillRect(0, 404, 660, 96);
+  ctx.fillStyle = '#a8d58a'; for (let x = 6; x < 660; x += 22) ctx.fillRect(x, 410 + (x * 7) % 80, 8, 2);
+  ctx.fillStyle = '#eadfcb'; ctx.fillRect(0, 438, 660, 28); ctx.fillRect(DOOR.x - 30, 404, 60, 36);
+  ctx.strokeStyle = '#d6c8ab'; ctx.lineWidth = 1;
+  for (let x = 0; x < 660; x += 26) { ctx.beginPath(); ctx.moveTo(x, 438); ctx.lineTo(x, 466); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(0, 452); ctx.lineTo(660, 452); ctx.stroke();
+  ctx.fillStyle = '#d6c8ab'; ctx.fillRect(0, 466, 660, 3); ctx.fillRect(0, 436, 660, 2);
+  // decorations placed around the garden (more beauty = more decoration)
+  const list = [];
+  DECO_ORDER.forEach(id => { for (let i = 0; i < (S.deco[id] || 0); i++) list.push(id); });
+  list.forEach((id, i) => {
+    const [sx, sy] = OUT_SLOTS[(i * 13) % OUT_SLOTS.length], sz = DECO_SIZE[id], d = DECOR.find(q => q.id === id);
+    const off = sz >= 40 ? (sy < 450 ? 12 : -10) : 0, sway = id === 'tree' || id === 'flower' ? Math.sin(tm * 1.5 + i) * 1.2 : 0;
+    ctx.fillStyle = '#00000014'; ctx.beginPath(); ctx.ellipse(sx, sy + off + sz * 0.38, sz * 0.4, sz * 0.12, 0, 0, 7); ctx.fill();
+    emo(d.e, sx + sway, sy + off, sz);
+  });
+  // beauty sign
+  ctx.fillStyle = '#c28b5a'; ctx.fillRect(10, 472, 138, 24); ctx.fillStyle = '#e8b887'; ctx.fillRect(12, 474, 134, 20);
+  ctx.fillStyle = '#9a6a3f'; ctx.fillRect(22, 496, 6, 4); ctx.fillRect(130, 496, 6, 4);
+  txt('🌸 City Beauty ' + beauty().toFixed(1), 79, 484, 12, '#5b3a1e');
+  // eco corner: fence, dustbin and fertilizer boutique
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#d6c8ab'; ctx.lineWidth = 1;
+  for (let x = 492; x < 650; x += 12) { ctx.fillRect(x, 486, 6, 12); ctx.strokeRect(x, 486, 6, 12); }
+  ctx.fillRect(490, 489, 160, 3);
+  const B = S.bin;
+  // dustbin
+  ctx.fillStyle = '#00000018'; ctx.beginPath(); ctx.ellipse(BIN.x, BIN.y + 22, 18, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#37b24d'; ctx.fillRect(BIN.x - 13, BIN.y - 12, 26, 32); ctx.fillStyle = '#2b8a3e'; ctx.fillRect(BIN.x - 16, BIN.y - 19, 32, 8); ctx.fillRect(BIN.x - 4, BIN.y - 23, 8, 4);
+  txt('♻', BIN.x, BIN.y + 5, 18, '#e9fbe9');
+  txt('DUSTBIN', BIN.x, BIN.y + 27, 8, '#3d5a2a');
+  if (B.owned) bar(BIN.x, BIN.y - 28, 34, B.waste / 10, '#2b8a3e');
+  // boutique
+  if (B.owned) {
+    const bx = BOOTH.x, by = BOOTH.y;
+    ctx.fillStyle = '#00000018'; ctx.beginPath(); ctx.ellipse(bx, by + 26, 38, 6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff4d6'; ctx.strokeStyle = '#c99a6b'; ctx.lineWidth = 2; ctx.fillRect(bx - 32, by - 14, 64, 38); ctx.strokeRect(bx - 32, by - 14, 64, 38);
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#fff' : '#40c057'; ctx.fillRect(bx - 36 + i * 9, by - 28, 9, 14); }
+    ctx.fillStyle = '#2b8a3e'; for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(bx - 31.5 + i * 9, by - 14, 4.5, 0, Math.PI); ctx.fill(); }
+    txt('ECO SHOP', bx, by - 21, 9, '#1b5e20');
+    ctx.fillStyle = '#6b8a4a'; ctx.fillRect(bx - 24, by - 6, 30, 22); txt('🌱 ' + Math.floor(B.fert), bx - 9, by + 5, 11, '#fff');      // chalkboard: stock
+    ctx.fillStyle = '#ffffffcc'; ctx.fillRect(bx + 10, by - 6, 18, 22); emo('🧑‍🌾', bx + 19, by + 5, 14);
+    emo('🌿', bx - 38, by + 14, 18); emo('🌿', bx + 38, by + 14, 18);
+  } else {
+    ctx.strokeStyle = '#7aa05a'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeRect(BOOTH.x - 32, BOOTH.y - 22, 64, 48); ctx.setLineDash([]);
+    txt(binUnlocked() ? '♻ Recycle' : '🔒 Level 3', BOOTH.x, BOOTH.y - 4, 11, '#5b7a3d'); txt(binUnlocked() ? 'machine → Services' : 'eco boutique', BOOTH.x, BOOTH.y + 10, 9, '#5b7a3d');
+  }
+}
+// shop front: striped awning, back door, welcome mat
+function drawFront() {
+  for (let i = 0; i < 22; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#ff6b9d'; ctx.fillRect(i * 30, 398, 30, 12); }
+  ctx.fillStyle = '#ff6b9d'; for (let i = 0; i < 22; i += 2) { ctx.beginPath(); ctx.arc(i * 30 + 15, 410, 15, 0, Math.PI); ctx.fill(); }
+  ctx.fillStyle = '#ffffff'; for (let i = 1; i < 22; i += 2) { ctx.beginPath(); ctx.arc(i * 30 + 15, 410, 15, 0, Math.PI); ctx.fill(); }
+  ctx.fillStyle = '#eadfcb'; ctx.fillRect(DOOR.x - 28, 396, 56, 28);                      // doorway cut in the wall + awning
+  ctx.fillStyle = '#fff3e6'; ctx.fillRect(DOOR.x - 28, 392, 56, 8);
+  ctx.fillStyle = '#8a5a2b'; ctx.fillRect(DOOR.x - 32, 384, 5, 22); ctx.fillRect(DOOR.x + 27, 384, 5, 22); ctx.fillRect(DOOR.x - 32, 380, 64, 5);
+  ctx.fillStyle = '#9c6b8a'; ctx.fillRect(DOOR.x - 20, 414, 40, 9); txt('BACK DOOR', DOOR.x, 376, 9, '#8a5a2b');
+}
 function draw() {
   const T = tier(), tm = performance.now() / 1000;
   ctx.clearRect(0, 0, W, H);
@@ -534,14 +689,14 @@ function draw() {
   ctx.fillStyle = '#c9c9d1'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#7d7f8a'; ctx.fillRect(660, 0, 140, H);
   ctx.fillStyle = '#ffffff88'; for (let y = 10; y < H; y += 40) ctx.fillRect(728, y, 8, 20);
-  // sidewalk & decorations
-  ctx.fillStyle = '#d8e8c8'; ctx.fillRect(0, 410, 660, 90);
+  drawOutside(performance.now() / 1000);
   // shop floor + wall
   ctx.fillStyle = '#fff3e6'; ctx.fillRect(0, 0, 640, 400);
   ctx.fillStyle = T.wall; ctx.fillRect(0, 0, 640, 50);
   ctx.fillStyle = '#e9c9a8'; ctx.fillRect(0, 150, 640, 6);
   ctx.fillStyle = '#f7dfc7'; ctx.fillRect(0, 50, 640, 100);
   ctx.strokeStyle = '#d9a37b'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 638, 398);
+  drawFront();
   emo(T.sign, 40, 25, 30); txt(T.name + ' – Lv ' + S.level, 330, 25, 17, '#d6336c');
   // door
   ctx.fillStyle = '#b5835a'; ctx.fillRect(0, 285, 8, 60); emo('🚪', 14, 316, 22);
@@ -566,17 +721,20 @@ function draw() {
     ctx.fillStyle = '#e8b887'; ctx.beginPath(); ctx.ellipse(t.tx, t.ty + 12, 27, 17, 0, 0, 7); ctx.fill();
   });
   for (let i = S.tables; i < T.tables; i++) { const { tx, ty } = tablePos(i); ctx.strokeStyle = '#d9a37b88'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tx, ty + 12, 27, 17, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); txt('+ table', tx, ty + 12, 10, '#c9a07b'); }
+  // dirty dishes left on tables
+  R.dirty.forEach(d => { emo('🍽️', d.x, d.y + Math.sin(tm * 4 + d.x) * 1.5, 17); if (d.n > 1) txt('×' + d.n, d.x + 11, d.y - 8, 10, '#c92a2a'); });
   // take-away counter
   ctx.fillStyle = S.take.on ? '#c99a6b' : '#b9b0a8'; ctx.fillRect(585, 262, 52, 26); emo('🛍️', 611, 275, 20); txt(S.take.on ? 'TAKE-AWAY' : 'CLOSED', 611, 296, 9, '#8a5a2b');
   // ready items
   R.ready.forEach(r => drawItem(r.item, r.x, r.y, 26));
   // staff (non-waiters first)
-  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(roleEmoji(s), w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 16 + i * 12, w.y - 12 - i * 4, 18)); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
+  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); drawStaffOn(ctx, s, w.x, w.y + bob, 0.95); txt(s.name, w.x, w.y + 33, 10, '#6b4a5a'); (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 16 + i * 12, w.y - 12 - i * 4, 18)); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); if (w.trash) { emo('🍽️', w.x - 16, w.y - 14, 16); txt('×' + w.trash, w.x - 16, w.y - 2, 10, '#c92a2a'); } });
   // you
   { const P = R.player, pu = 1 + Math.sin(tm * 5) * 0.12;
     ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 20 * pu, 9 * pu, 0, 0, 7); ctx.stroke();
     ctx.fillStyle = '#ff6b9d44'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 18, 8, 0, 0, 7); ctx.fill();
     emo(P.face, P.x, P.y, 36); ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 26, 30, 13); txt('YOU', P.x, P.y + 32, 10, '#fff');
+    if (P.trash) { emo('🍽️', P.x - 20, P.y - 16, 18); txt('×' + P.trash, P.x - 20, P.y - 3, 10, '#c92a2a'); }
     if (P.carry) drawItem(P.carry.item, P.x + 20, P.y - 16, 22);
     // bouncing arrow over what to do next
     const tg = P.carry ? P.carry.cust : (R.custs.find(c => c.state === 'needOrder') || R.ready[0]);
@@ -597,11 +755,6 @@ function draw() {
   if (S.drive.owned) { txt('DRIVE-IN', 700, 135, 12, '#fff'); txt(S.drive.on ? 'OPEN' : 'CLOSED', 700, 150, 11, S.drive.on ? '#8ce99a' : '#ffa8a8'); }
   else { txt('🔒 Drive-in', 700, 140, 12, '#ddd'); txt('Lv4 + $1000 earned', 700, 156, 10, '#ddd'); }
   R.cars.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); emo(c.face, 0, 0, 44); emo(c.item.e, 0, -26, 16); if (!c.left) bar(0, 24, 40, c.pat / 70, '#37b24d'); ctx.restore(); });
-  // sidewalk: bin, booth, deco
-  const B = S.bin;
-  if (B.owned) { emo('🏪', 585, 452, 42); txt('Fertilizer ♻️', 585, 484, 11); txt(Math.floor(B.fert) + ' ready', 585, 430, 11, '#2b8a3e'); } else { emo('🗑️', 585, 450, 34); txt(binUnlocked() ? 'Recycle bin – buy in Services' : '🔒 Lv 3', 520, 485, 11, '#8a6a78'); }
-  let dx = 28; DECOR.forEach(d => { for (let i = 0; i < (S.deco[d.id] || 0) && dx < 500; i++) { emo(d.e, dx, 448 + (i % 2) * 10, 24); dx += 24; } });
-  txt('City Beauty ' + beauty().toFixed(1), 70, 487, 11, '#6b8a4a');
   // floating text
   R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 15, f.col); ctx.globalAlpha = 1; });
 }
@@ -609,13 +762,13 @@ function draw() {
 /* ---------------------------  INPUT  --------------------------- */
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
-  if (S.bin.owned && Math.hypot(x - 585, y - 450) < 40) { sellFert(Math.floor(S.bin.fert)); return; }
+  if (S.bin.owned && Math.hypot(x - BOOTH.x, y - BOOTH.y) < 44) { sellFert(Math.floor(S.bin.fert)); return; }
   let tx = x, ty = y;
   const c = R.custs.find(c => (c.state === 'needOrder' || c.state === 'waiting') && Math.hypot(c.x - x, c.y - 20 - y) < 36);
   if (c) { tx = c.x; ty = c.y + 22; }
   const it = R.ready.find(q => Math.hypot(q.x - x, q.y - y) < 24);
   if (it) { tx = it.x; ty = it.y + 24; }
-  R.player.tx = Math.max(14, Math.min(626, tx)); R.player.ty = Math.max(60, Math.min(392, ty));
+  R.player.tx = Math.max(14, Math.min(626, tx)); R.player.ty = Math.max(60, Math.min(480, ty));
 });
 window.addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
@@ -685,6 +838,8 @@ function syncBtns() {
   $('#daily').style.display = dailyReady() ? '' : 'none';
   const P = R.player, need1 = R.custs.some(c => c.state === 'needOrder');
   $('#hint').textContent = P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
+    : P.trash ? `You are carrying ${P.trash} dirty dish(es) – take them to the 🗑️ bin at the back of the shop.`
+    : R.dirty.length >= 2 ? 'Tables are getting messy – walk over the 🍽️ icons to collect dishes, then dump them in the bin (messy shop = fewer customers).'
     : need1 ? 'Walk up to a customer with a 🔔 bubble to take their order (waiters help too).'
     : R.ready.length ? 'An order is ready! Walk to the PICK-UP counter, grab it, then serve the customer.'
     : 'You are the 🙋 – move with arrow keys / WASD / the on-screen D-pad. Take orders and serve food yourself!';
@@ -730,13 +885,13 @@ function pStaff() {
   const wt = wageTotal();
   let h = `<h3>👥 Team (${S.staff.length}/${tier().staff})</h3><small>Payday in ${Math.ceil(R.payT)}s · total wages <b>${$$(wt)}</b> (pace ${Math.round(S.pace * 100)}% → wages ×${(S.pace * S.pace).toFixed(2)})</small>`;
   S.staff.forEach(s => {
-    h += `<div class="card"><div class="ic">${roleEmoji(s)}</div><div class="tx"><b>${s.name}</b> · ${roleName(s)} L${s.lvl}
+    h += `<div class="card"><div class="ic"><img src="${staffIcon(s)}" width="44" height="54" alt=""></div><div class="tx"><b>${s.name}</b> · ${roleName(s)} L${s.lvl}
       <small>${ROLES[s.role].desc}${s.trait !== 'none' ? ' · ' + TRAITS[s.trait].name + ' (' + TRAITS[s.trait].d + ')' : ''}</small>
       <small>Wage ${$$(wage(s))}/payday · served ${s.served}</small>${s.role === 'waiter' ? `<small>🍽️ Tray: takes &amp; carries <b>${trayCap(s)}</b> order(s) per trip</small>` : ''}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${s.lvl < 8 ? btn('⬆ ' + $$(upCost(s)), 'upStaff', s.id, upCost(s), 'sm') : '<span class="pill">MAX</span>'}${s.role === 'waiter' ? ((s.tray || 0) < 3 ? btn('🍽️ Tray ' + $$(trayCost(s)), 'upTray', s.id, trayCost(s), 'sm blue') : '<span class="pill">TRAY MAX</span>') : ''}${btn('Fire', 'fire', s.id, undefined, 'sm red')}</div></div>`;
   });
   h += `<h3>🧾 Candidates ${btn('🔄 $15', 'refresh', undefined, 15, 'sm ghost')}</h3>`;
-  R.cands.forEach((c, i) => { h += `<div class="card"><div class="ic">${roleEmoji(c)}</div><div class="tx"><b>${c.name}</b> · ${roleName(c)}<small>${ROLES[c.role].desc}</small><small>${c.trait !== 'none' ? TRAITS[c.trait].name + ' – ' + TRAITS[c.trait].d : 'Steady worker'}</small></div>${btn('Hire ' + $$(c.cost), 'hire', i, c.cost)}</div>`; });
+  R.cands.forEach((c, i) => { h += `<div class="card"><div class="ic"><img src="${staffIcon(c)}" width="44" height="54" alt=""></div><div class="tx"><b>${c.name}</b> · ${roleName(c)}<small>${ROLES[c.role].desc}</small><small>${c.trait !== 'none' ? TRAITS[c.trait].name + ' – ' + TRAITS[c.trait].d : 'Steady worker'}</small></div>${btn('Hire ' + $$(c.cost), 'hire', i, c.cost)}</div>`; });
   return h;
 }
 function pSvc() {
@@ -756,11 +911,11 @@ function pSvc() {
       <small>Drive-in shares your machines with dine-in guests – lower the flow or work pace if the kitchen is overloaded.</small>`;
   }
   h += `<h3>♻️ Recycle Booth</h3>`;
-  if (!B.owned) h += `<div class="card ${binUnlocked() ? '' : 'lock'}"><div class="ic">🗑️</div><div class="tx"><b>Dustbin &amp; recycler</b><small>Turns customers' waste into fertilizer and sells it from a small boutique beside the shop.</small><small>Needs level 3</small></div>${btn('$250', 'buyBin', undefined, 250)}</div>`;
+  if (!B.owned) h += `<div class="card ${binUnlocked() ? '' : 'lock'}"><div class="ic">🗑️</div><div class="tx"><b>Recycle machine</b><small>Dirty dishes you and your waiters collect from tables go into the shop dustbin. Install the recycler to turn them into fertilizer, sold at the booth outside.</small><small>The dustbin is free; the recycler needs level 3</small></div>${btn('$250', 'buyBin', undefined, 250)}</div>`;
   else {
     const up = Math.round(400 * Math.pow(1.9, B.lvl));
     h += `<div class="card"><div class="ic">🏪</div><div class="tx"><b>Recycle booth L${B.lvl}</b>
-      <small>Waste in bin: ${B.waste.toFixed(1)} · Fertilizer: <b>${Math.floor(B.fert)}</b> · Price ${$$(Math.round(fertPrice()))} each · Sold ${B.sold}</small>
+      <small>Dishes in bin: ${B.waste.toFixed(1)} · Cleaned so far: ${S.cleaned || 0} · Fertilizer: <b>${Math.floor(B.fert)}</b> · Price ${$$(Math.round(fertPrice()))} each · Sold ${B.sold}</small>
       <div class="mini"><i style="width:${Math.min(100, B.waste * 10)}%"></i></div></div>
       <div style="display:flex;flex-direction:column;gap:4px">${btn('Sell all', 'sellFert', undefined, undefined, 'sm green')}${btn('Auto: ' + (B.auto ? 'ON' : 'OFF'), 'binAuto', undefined, undefined, 'sm ghost')}${B.lvl < 6 ? btn('⬆ ' + $$(up), 'upBin', undefined, up, 'sm') : ''}</div></div>`;
   }
@@ -815,7 +970,7 @@ function render(force) {
 function hud() {
   $('#money').textContent = fmt(S.money); $('#lv').textContent = S.level;
   $('#xpbar').style.width = (S.xp / need(S.level) * 100) + '%'; $('#xptxt').textContent = `${Math.floor(S.xp)}/${need(S.level)}`;
-  $('#rating').textContent = S.rating.toFixed(1); $('#beauty').textContent = beauty().toFixed(1);
+  $('#rating').textContent = S.rating.toFixed(1); $('#clean').textContent = Math.round(cleanliness() * 100) + '%'; $('#beauty').textContent = beauty().toFixed(1);
 }
 
 /* ---------------------------  BOOT / LOOP  --------------------------- */
