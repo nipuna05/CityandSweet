@@ -394,6 +394,7 @@ function drawShopBackdrop(c, T, tm) {
   // furniture: cake showcase, jukebox, umbrella stand, and this season's decoration
   gShowcase(c, 619, 206, tm); gJukebox(c, 26, 207, tm, typeof isOpen === 'function' && isOpen()); gUmbrellaStand(c, 25, 272);
   { const sp = seasonNow(); if (sp === 'xmas') gXmasTree(c, 66, 240, tm); else if (sp === 'halloween') { gPumpkin(c, 62, 246, tm, 1.15); gPumpkin(c, 84, 254, tm + 1, 0.8); } else if (sp === 'spring') gCherryTree(c, 66, 238, tm); }
+  if (T.city) drawCityDecor(c, T.city, tm);
   // entrance runner carpet + sandwich-board sign
   gR(c, 58, 304, 330, 18, '#e8567a22'); gR(c, 58, 306, 330, 14, '#e8567a88'); gR(c, 58, 306, 330, 2, '#ffd43b'); gR(c, 58, 318, 330, 2, '#ffd43b');
   for (let i = 0; i < 28; i++) gR(c, 62 + i * 12, 311, 6, 3, '#ffffff66');
@@ -547,6 +548,49 @@ function gCherryTree(c, x, y, tm) {
   gE(c, x, y + 26, 20, 4.4, '#00000022'); gR(c, x - 2.4, y + 4, 5, 22, '#6b4a2b'); gL(c, x, y + 8, x - 11, y - 4, '#6b4a2b', 3); gL(c, x, y + 10, x + 11, y - 2, '#6b4a2b', 3);
   [[-12, -8, 10], [0, -14, 12], [12, -6, 10], [-3, -3, 11], [8, -14, 8], [-14, 2, 7], [14, 3, 7]].forEach(([dx, dy, r], i) => gC(c, x + dx + Math.sin(tm * 1.4 + i) * 0.5, y + dy, r, ['#ffc9dc', '#ffb3cd', '#ffd6e6'][i % 3]));
   for (let i = 0; i < 4; i++) { const f = (tm * 0.35 + i * 0.25) % 1; c.globalAlpha = 1 - f; gE(c, x - 14 + i * 9 + Math.sin(tm * 2 + i) * 3, y + 10 + f * 20, 1.8, 1.1, '#ffc9dc'); c.globalAlpha = 1; }
+}
+/* ---------- city-specific decor (Sakura Town = Tokyo, Paris Pâtisserie) ---------- */
+function gLanternRow(c, x1, x2, y, tm) {                             // strung paper lanterns
+  const n = Math.round((x2 - x1) / 52); gL(c, x1, y - 2, x2, y - 2, '#6b4a2b', 1);
+  for (let i = 0; i <= n; i++) { const x = x1 + i * (x2 - x1) / n + Math.sin(tm * 1.3 + i) * 1.2, col = i % 2 ? '#ff6b6b' : '#ffa94d';
+    gL(c, x, y - 2, x, y + 3, '#6b4a2b', 1); gE(c, x, y + 10, 6.4, 8, col, '#0003', 1); gR(c, x - 3.4, y + 2, 6.8, 2.2, '#333'); gR(c, x - 3.4, y + 16, 6.8, 2.2, '#333');
+    gL(c, x - 3, y + 6, x - 3.4, y + 14, '#ffffff55', 0.8); gL(c, x + 3, y + 6, x + 3.4, y + 14, '#ffffff55', 0.8); gC(c, x, y + 10, 2.6, '#fff3a3aa'); }
+}
+function gBonsai(c, x, y, tm) {
+  gE(c, x, y + 11, 13, 3.4, '#00000022'); gR(c, x - 11, y + 3, 22, 8, '#8a5a3b'); gR(c, x - 12, y + 1, 24, 3, '#a8734a'); gR(c, x - 1.6, y - 8, 3.2, 10, '#6b4a2b'); gL(c, x, y - 4, x + 9, y - 10, '#6b4a2b', 2.4);
+  [[-6, -16, 8], [7, -13, 7], [10, -20, 6], [0, -22, 7]].forEach(([dx, dy, r], i) => gC(c, x + dx + Math.sin(tm + i) * 0.4, y + dy, r, i % 2 ? '#40a85a' : '#2f9e44'));
+  [[-3, -14], [4, -18], [9, -16]].forEach(([dx, dy]) => gC(c, x + dx, y + dy, 1.5, '#ffb3cd'));
+}
+function gManeki(c, x, y, tm) {                                       // lucky beckoning cat
+  gE(c, x, y + 11, 9, 2.6, '#00000022'); gR(c, x - 7, y - 1, 14, 11, '#fff'); gC(c, x, y - 8, 7, '#fff'); gP(c, [[x - 6, y - 12], [x - 3, y - 17], [x - 1, y - 13]], '#fff', '#0002'); gP(c, [[x + 6, y - 12], [x + 3, y - 17], [x + 1, y - 13]], '#fff', '#0002');
+  gC(c, x - 2.6, y - 9, 1, '#333'); gC(c, x + 2.6, y - 9, 1, '#333'); gC(c, x, y - 6.4, 0.9, '#f783ac'); gR(c, x - 5, y - 2, 10, 2.4, '#e03131'); gC(c, x, y + 1.2, 1.8, '#ffd43b');
+  const w = Math.sin(tm * 4) * 3; gL(c, x + 6, y + 2, x + 10 + w * 0.4, y - 8 + w * 0.3, '#fff', 3.6); gC(c, x + 10 + w * 0.4, y - 9 + w * 0.3, 2.4, '#fff', '#0002');
+}
+function gStoneLantern(c, x, y, tm) {
+  gE(c, x, y + 14, 11, 3, '#00000022'); gR(c, x - 8, y + 10, 16, 4, '#9aa0a6'); gR(c, x - 3, y + 1, 6, 10, '#adb5bd'); gR(c, x - 8, y - 4, 16, 6, '#9aa0a6'); gR(c, x - 4.4, y - 3, 8.8, 4.4, '#ffe08a'); gR(c, x - 10, y - 8, 20, 4, '#868e96'); gP(c, [[x - 12, y - 8], [x, y - 16], [x + 12, y - 8]], '#6c757d'); gC(c, x, y - 17, 2, '#adb5bd');
+  c.globalAlpha = 0.15 + 0.08 * Math.sin(tm * 3); gC(c, x, y - 1, 13, '#ffe08a'); c.globalAlpha = 1;
+}
+function gFlagGarland(c, x1, x2, y, tm) {                             // tricolour bunting
+  const n = Math.round((x2 - x1) / 13); gL(c, x1, y - 2, x2, y - 2, '#6b4a2b', 1);
+  for (let i = 0; i < n; i++) { const x = x1 + (i + 0.5) * (x2 - x1) / n, w = Math.sin(tm * 2 + i) * 0.8, col = ['#2b50aa', '#ffffff', '#e03131'][i % 3]; gP(c, [[x - 5, y - 2], [x + 5, y - 2], [x + w, y + 10]], col, '#0002'); }
+}
+function gEiffel(c, x, y) {                                           // little Eiffel Tower statue on a plinth
+  gE(c, x, y + 14, 13, 3.4, '#00000022'); gR(c, x - 11, y + 8, 22, 6, '#d9cfc1'); gR(c, x - 8, y + 12, 16, 2.4, '#b9ad9c');
+  c.strokeStyle = '#3b3f58'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - 9, y + 8); c.lineTo(x - 1.6, y - 14); c.moveTo(x + 9, y + 8); c.lineTo(x + 1.6, y - 14); c.moveTo(x - 1.6, y - 14); c.lineTo(x, y - 26); c.lineTo(x + 1.6, y - 14); c.stroke();
+  c.lineWidth = 1.2; [[2, 4], [-5, -4]].forEach(([yy]) => { c.beginPath(); c.moveTo(x - 6 + (yy < 0 ? 2.4 : 0), y + yy + 2); c.lineTo(x + 6 - (yy < 0 ? 2.4 : 0), y + yy + 2); c.stroke(); });
+  c.beginPath(); c.moveTo(x - 7, y + 4); c.lineTo(x + 2, y - 6); c.moveTo(x + 7, y + 4); c.lineTo(x - 2, y - 6); c.stroke(); gR(c, x - 4, y - 14, 8, 2, '#3b3f58'); gR(c, x - 6.4, y - 2, 12.8, 1.6, '#3b3f58');
+}
+function gFlowerStand(c, x, y, tm) {
+  gE(c, x, y + 13, 14, 3.4, '#00000022'); gR(c, x - 12, y + 2, 24, 11, '#2f5d62'); gR(c, x - 12, y + 2, 24, 2.2, '#47848c'); gR(c, x - 8, y + 13, 3, 5, '#2f5d62'); gR(c, x + 5, y + 13, 3, 5, '#2f5d62');
+  [[-8, '#e8567a'], [-2, '#ffd43b'], [4, '#da77f2'], [9, '#ff922b'], [-5, '#fff'], [1, '#ff6b9d']].forEach(([dx, col], i) => { const sy = -8 - (i % 3) * 4 + Math.sin(tm * 1.5 + i) * 0.4; gL(c, x + dx, y + 2, x + dx, y + sy, '#2f9e44', 1.2); gC(c, x + dx, y + sy, 3.2, col, '#0002'); gC(c, x + dx, y + sy, 1, '#ffe066'); });
+}
+function gBaguettes(c, x, y) {
+  gE(c, x, y + 10, 11, 3, '#00000022'); gR(c, x - 9, y - 1, 18, 11, '#a8743f'); gR(c, x - 9, y - 1, 18, 2.2, '#c08a4f'); for (let i = 0; i < 3; i++) gL(c, x - 9, y + 3 + i * 2.6, x + 9, y + 3 + i * 2.6, '#8a5a2b', 0.8);
+  [[-5, -4], [0, -7], [5, -3]].forEach(([dx, dy], i) => { gL(c, x + dx - 1, y + 1, x + dx + 3 * (i - 1), y + dy - 9, '#d9a066', 3.6); for (let k = 0; k < 3; k++) gC(c, x + dx + 3 * (i - 1) * (k / 3) - 0.6, y + dy - 3 - k * 2.2, 0.7, '#a8743f'); });
+}
+function drawCityDecor(c, city, tm) {
+  if (city === 'tokyo') { gLanternRow(c, 140, 560, 132, tm); gStoneLantern(c, 512, 338, tm); gBonsai(c, 566, 334, tm); gManeki(c, 560, 276, tm); }
+  else if (city === 'paris') { gFlagGarland(c, 140, 560, 132, tm); gEiffel(c, 552, 340); gFlowerStand(c, 592, 332, tm); gBaguettes(c, 540, 276); }
 }
 function gNeonOpen(c, x, y, on, tm) {
   gR(c, x - 2, y - 1, 70, 25, '#2b2230'); gR(c, x, y + 1, 66, 21, '#15101c'); gL(c, x + 14, y - 8, x + 14, y - 1, '#555', 1); gL(c, x + 52, y - 8, x + 52, y - 1, '#555', 1);

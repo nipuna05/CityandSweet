@@ -953,7 +953,7 @@ function drawFront() {
   ctx.fillStyle = '#9c6b8a'; ctx.fillRect(DOOR.x - 20, 418, 40, 8);
 }
 function draw() {
-  const T0 = tier(), th = CITY_THEME[S.at], T = Object.assign({}, T0, { wall: th.wall || T0.wall, sign: th.sign || T0.sign }), tm = performance.now() / 1000;
+  const T0 = tier(), th = CITY_THEME[S.at], T = Object.assign({}, T0, { wall: th.wall || T0.wall, sign: th.sign || T0.sign, city: S.at }), tm = performance.now() / 1000;
   ctx.clearRect(0, 0, W, H);
   // street + drive-in lane
   ctx.fillStyle = '#c9c9d1'; ctx.fillRect(0, 0, W, H);
