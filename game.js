@@ -1543,6 +1543,8 @@ function hud() {
 (function boot() {
   S.tier = Math.min(S.tier, TIERS.length);
   if (S.at !== 'home') goTo('home', true);
+  { const seen = new Set(), lists = [S.staff].concat(Object.values(S.shops || {}).map(sh => sh.staff || []));   // old saves: nobody on the team shares a name
+    lists.forEach(l => l.forEach(m => { if (seen.has(m.name)) { const all = (m.g || (NAMES_F.includes(m.name) ? 'f' : 'm')) === 'f' ? NAMES_F : NAMES_M, free = all.filter(n => !seen.has(n)); if (free.length) m.name = free[Math.floor(Math.random() * free.length)]; } seen.add(m.name); })); }
   rebuildSeats(); genCands();
   $('#pace').value = S.pace * 100; $('#paceV').textContent = Math.round(S.pace * 100) + '%';
   const away = Math.min((Date.now() - S.t) / 1000, 7200);
