@@ -434,7 +434,7 @@ function addXp(n) {
     if (S.level === CASHIER_LVL) unl.push('💁 Cashier can be hired – runs the till & take-away counter');
     if (S.level === PACKER_LVL) unl.push('🛍️ Packer can be hired – packs take-away orders');
     if (S.level === CLEANER_LVL) unl.push('🧹 Cleaner can be hired (Staff tab)');
-    snd('level'); toast(`🎉 Level ${S.level}! +$${bonus}` + (unl.length ? ' — ' + unl.join(', ') : ''), 'lv');
+    snd('level'); confetti(); toast(`🎉 Level ${S.level}! +$${bonus}` + (unl.length ? ' — ' + unl.join(', ') : ''), 'lv');
     R.ui.dirty = 1;
   }
 }
@@ -542,8 +542,9 @@ function sale(c, mult) {
 function burst(type, x, y, n = 4) {
   for (let i = 0; i < n; i++) R.pt.push({ type, x: x + rnd(-6, 6), y, vx: rnd(-26, 26), vy: rnd(-90, -45), t: 0, life: rnd(0.7, 1.15), r: rnd(3, 5) });
 }
+function confetti() { for (let i = 0; i < 90; i++) R.pt.push({ type: 'conf', x: rnd(10, 630), y: rnd(-30, 20), vx: rnd(-26, 26), vy: rnd(30, 80), t: 0, life: rnd(1.8, 3), r: rnd(2.4, 4.4), rot: rnd(0, 6.28), col: pick(['#ff6b9d', '#ffd43b', '#4dabf7', '#69db7c', '#da77f2', '#ff922b']) }); }
 function updateParticles(dt) {
-  R.pt.forEach(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.type === 'puff' ? -6 : 130) * dt; });
+  R.pt.forEach(p => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.type === 'puff' ? -6 : p.type === 'conf' ? 28 : 130) * dt; if (p.type === 'conf') p.x += Math.sin(p.t * 5 + p.rot) * 0.6; });
   R.pt = R.pt.filter(p => p.t < p.life);
 }
 function drawParticles(tm) {
@@ -552,6 +553,7 @@ function drawParticles(tm) {
     if (p.type === 'coin') { const w = Math.abs(Math.cos(p.t * 12)) * 4 + 1; ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = '#e67700'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(p.x, p.y, w, 4.5, 0, 0, 7); ctx.fill(); ctx.stroke(); }
     else if (p.type === 'heart') { const r = p.r; ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(p.x - r * 0.5, p.y, r * 0.55, 0, 7); ctx.arc(p.x + r * 0.5, p.y, r * 0.55, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(p.x - r * 1.02, p.y + r * 0.2); ctx.lineTo(p.x, p.y + r * 1.5); ctx.lineTo(p.x + r * 1.02, p.y + r * 0.2); ctx.fill(); }
     else if (p.type === 'anger') { txt('💢', p.x, p.y, 14); }
+    else if (p.type === 'conf') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot + p.t * 6); ctx.fillStyle = p.col; ctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r); ctx.restore(); }
     else if (p.type === 'puff') { ctx.fillStyle = '#e9ecef'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + p.t * 7, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
   });
@@ -1027,6 +1029,7 @@ function draw() {
   // --- everything that stands up is depth-sorted by its y
   const Dr = [];
   R.tables.forEach(t => Dr.push({ y: t.ty + 12, f: () => drawTableTopGfx(ctx, t, tm) }));
+  R.tables.forEach(t => { const g0 = t.seats[0].cust; if (g0 && g0.state !== 'queue' && t.seats.length >= 4 && t.seats.every(x => x.cust && x.cust.group === g0.group)) Dr.push({ y: t.ty + 40, f: () => gBalloons(ctx, t.tx + (t.kind === 'sofa' ? 58 : 36), t.ty + 14, tm, t.i) }); });   // a full table = a little party
   R.peds.forEach(p => Dr.push({ y: p.y, f: () => {
     gTrack(p); const pk = { moving: true, side: p.sd, ph: p.ph, face: p.fc || p.dir, back: false, t: tm, mood: 'happy', k: 0.95 };
     drawPerson(ctx, p.look, p.x, p.y, pk);

@@ -403,6 +403,16 @@ function drawSofaGfx(c, t) {                                           // two 3-
   sofa(t.ty - 4, true); sofa(t.ty + 26, false);
 }
 function drawTableTopGfx(c, t, tm) {
+  drawTableTopBase(c, t, tm);
+  const a = typeof skyTint === 'function' ? skyTint()[3] : 0;                       // a tiny candle lights up on every table at dusk
+  if (a > 0.1) {
+    const k = Math.min(1, (a - 0.1) / 0.2), x = t.tx - (t.kind === 'sofa' ? 10 : 11), y = t.ty + 11, fl = 0.8 + 0.2 * Math.sin(tm * 11 + t.i * 2);
+    gR(c, x - 2.2, y - 7, 4.4, 8, '#fff7e0', '#0003', 0.7); gE(c, x, y + 1.6, 4.6, 1.8, '#e9d9b0'); gL(c, x, y - 7, x, y - 8.4, '#3b2a14', 0.8);
+    c.globalAlpha = k; gP(c, [[x, y - 8.4 - 7 * fl], [x - 2.6, y - 8.4], [x + 2.6, y - 8.4]], '#ffb347'); gP(c, [[x, y - 8.4 - 5 * fl], [x - 1.2, y - 8.4], [x + 1.2, y - 8.4]], '#fff3a3'); c.globalAlpha = 1;
+    if (c.createRadialGradient) { const g = c.createRadialGradient(x, y - 10, 1, x, y - 10, 32); if (g && g.addColorStop) { g.addColorStop(0, `rgba(255,200,110,${(0.7 * k * fl).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - 34, y - 44, 68, 68); c.restore(); } }
+  }
+}
+function drawTableTopBase(c, t, tm) {
   if (t.kind !== 'sofa' && CITY_STYLE !== 'home') {
     const k = CITY_STYLE, F = { tokyo: ['#5a3418', '#7b4a26', '#3b220f'], paris: ['#f2f0ec', '#d9d5cc', '#2b2b33'], ny: ['#f8f1ee', '#e9ecef', '#adb5bd'], berry: ['#e8cf96', '#d9b27c', '#a8844f'] }[k] || ['#e8b887', '#c28b5a', '#a9713f'];
     gE(c, t.tx, t.ty + 20, 27, 15, '#00000018'); if (k === 'paris') { gR(c, t.tx - 2, t.ty + 14, 4, 12, '#2b2b33'); gE(c, t.tx, t.ty + 26, 10, 2.6, '#2b2b33'); } else if (k === 'ny') { gR(c, t.tx - 2, t.ty + 14, 4, 12, '#adb5bd'); gE(c, t.tx, t.ty + 26, 12, 3, '#868e96'); } else gR(c, t.tx - 3, t.ty + 16, 6, 10, F[2]);
@@ -458,7 +468,7 @@ function drawShopBackdrop(c, T, tm) {
   // windows with curtains
   [[70, 5], [520, 5]].forEach(([wx, wy]) => {
     drawWindowView(c, wx, wy, 52, 30, tm); gR(c, wx + 24, wy, 3, 30, '#fff'); gR(c, wx, wy + 13, 52, 3, '#fff'); c.strokeStyle = '#8a5a2b'; c.lineWidth = 3; c.strokeRect(wx, wy, 52, 30);
-    gP(c, [[wx - 3, wy - 2], [wx + 12, wy - 2], [wx + 6, wy + 31], [wx - 3, wy + 31]], '#ff8fab99'); gP(c, [[wx + 55, wy - 2], [wx + 40, wy - 2], [wx + 46, wy + 31], [wx + 55, wy + 31]], '#ff8fab99'); gR(c, wx - 5, wy - 4, 62, 3, '#8a5a2b');
+    gP(c, [[wx - 3, wy - 2], [wx + 12, wy - 2], [wx + 6, wy + 31], [wx - 3, wy + 31]], '#ff8fab99'); gP(c, [[wx + 55, wy - 2], [wx + 40, wy - 2], [wx + 46, wy + 31], [wx + 55, wy + 31]], '#ff8fab99'); gR(c, wx - 5, wy - 4, 62, 3, '#8a5a2b'); gWindowLights(c, wx, wy, tm);
   });
   gR(c, 214, 4, 232, 34, lv >= 5 ? '#d4a017' : '#8a5a2b'); gR(c, 217, 7, 226, 28, '#fff3e0'); if (lv >= 5) { c.strokeStyle = '#fff1a8'; c.lineWidth = 1; c.strokeRect(215.5, 5.5, 229, 31); }
   [[70], [520]].forEach(([wx]) => { gR(c, wx - 2, 33, 56, 5, '#8a5a2b'); gR(c, wx - 2, 33, 56, 1.4, '#b0743f'); for (let i = 0; i < 7; i++) { gC(c, wx + 2 + i * 8, 31.6 + Math.sin(tm * 2 + i) * 0.4, 2.6, ['#ff6b9d', '#ffd43b', '#da77f2', '#ff8fab'][i % 4]); gC(c, wx + 2 + i * 8, 31.6, 0.8, '#fff3'); } });
@@ -777,6 +787,21 @@ function gAquarium(c, x, y, tm) {
   for (let i = 0; i < 4; i++) { const f = (tm * 0.5 + i * 0.27) % 1; c.globalAlpha = 0.8 * (1 - f); gC(c, x + 6 + Math.sin(f * 9 + i) * 1.4, y + 4 - f * 20, 1 + (i % 2) * 0.6, '#fff', '#ffffff88'); c.globalAlpha = 1; }
   gR(c, x - 22, y - 20, 44, 3, '#8a5a2b'); gR(c, x - 10, y - 17.5, 20, 1.2, '#ffe7a0');
 }
+function gBalloons(c, x, y, tm, seed) {                                  // bunch of party balloons tied to a chair
+  const cols = ['#ff6b9d', '#ffd43b', '#4dabf7', '#69db7c', '#da77f2'];
+  for (let i = 0; i < 3; i++) {
+    const sw = Math.sin(tm * 1.6 + seed + i * 1.7) * 3, bx = x + (i - 1) * 7 + sw, by = y - 26 - (i % 2) * 7 + Math.sin(tm * 2 + i + seed) * 1.6, col = cols[(seed + i) % 5];
+    gL(c, x, y, bx, by + 9, '#ffffffbb', 0.8); gE(c, bx, by, 5.4, 6.6, col, '#0003', 1); gE(c, bx - 1.8, by - 2.4, 1.5, 2.2, '#ffffff88'); gP(c, [[bx, by + 6.4], [bx - 1.4, by + 8.4], [bx + 1.4, by + 8.4]], col);
+  }
+  gC(c, x, y, 1.6, '#e8567a');
+}
+function gWindowLights(c, wx, wy, tm) {                                   // fairy lights framing a window
+  const pts = [], add = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
+  add(wx - 6, wy + 34, wx - 6, wy - 6, 5); add(wx - 6, wy - 6, wx + 58, wy - 6, 8); add(wx + 58, wy - 6, wx + 58, wy + 34, 5);
+  c.strokeStyle = '#3b4a3a'; c.lineWidth = 0.9; c.beginPath(); pts.forEach(([x, y], i) => { i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
+  const night = typeof skyTint === 'function' ? Math.min(1, Math.max(0, (skyTint()[3] - 0.04) / 0.2)) : 0;
+  pts.forEach(([x, y], i) => { const col = ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2'][i % 5], tw = 0.55 + 0.45 * Math.sin(tm * 3 + i * 1.3); c.globalAlpha = 0.55 + 0.45 * night * tw; gC(c, x, y, 1.7, col, '#0002'); c.globalAlpha = 1; if (night > 0.05) { c.globalAlpha = 0.22 * night * tw; gC(c, x, y, 4.6, col); c.globalAlpha = 1; } });
+}
 function gNeonOpen(c, x, y, on, tm) {
   gR(c, x - 2, y - 1, 70, 25, '#2b2230'); gR(c, x, y + 1, 66, 21, '#15101c'); gL(c, x + 14, y - 8, x + 14, y - 1, '#555', 1); gL(c, x + 52, y - 8, x + 52, y - 1, '#555', 1);
   const col = on ? '#39ff88' : '#ff4d6d', fl = on ? 1 : (0.55 + 0.45 * Math.abs(Math.sin(tm * 3)));
@@ -804,6 +829,7 @@ function drawTakeCounter(c, on, tm) {
   gE(c, 611, 262, 6, 2.5, '#00000022'); gR(c, 604, 252, 14, 10, '#f1b36b'); gR(c, 606, 248, 10, 5, '#d9944a'); gL(c, 607, 250, 615, 250, '#fff', 1);
   gR(c, 589, 256, 13, 9, '#3b3b46'); gR(c, 590.5, 257.4, 10, 4, '#7fe0a8'); gR(c, 590, 262, 11, 2, '#c9ced6'); gC(c, 592, 260, 0.7, '#0006'); gR(c, 596, 252, 5, 4, '#e03131'); gR(c, 597, 250.4, 3, 2, '#ffd43b');
   gE(c, 627, 261, 7, 2.2, '#e9ecef', '#0002'); gP(c, [[620, 261], [634, 261], [632, 253], [622, 253]], '#ffc9dc'); c.beginPath(); c.arc(627, 258, 7.4, Math.PI, TAU); c.fillStyle = '#dff3ff88'; c.fill(); c.strokeStyle = '#a5d8ffcc'; c.lineWidth = 1; c.stroke(); gC(c, 627, 250, 1.2, '#a5d8ff');
+  gR(c, 596, 271, 30, 12, '#2f4a3a', '#8a5a2b', 1.2); gT(c, on ? 'ORDER HERE' : 'CLOSED', 611, 277, 5.4, '#fff7c2'); gC(c, 631, 276, 3.4, '#ffd43b', '#0003'); gR(c, 629, 278.6, 4, 1.3, '#c99a10');
   gT(c, on ? 'TAKE-AWAY' : 'CLOSED', 611, 296, 9, '#8a5a2b');
 }
 function drawDriveWindow(c, owned, on) {
