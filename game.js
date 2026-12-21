@@ -271,7 +271,7 @@ const unlockedItems = () => ITEMS.filter(i => inMenu(i) && S.level >= i.lvl && S
 /* ---- clock: 1 game hour ≈ 25 s while open; the night is fast-forwarded ---- */
 const hourNow = () => S.clock / 60;
 const isOpen = () => !!S.open;
-const takeLate = () => S.take.on;                                     // late hours need the take-away counter to be switched on
+const takeLate = () => S.take.on || (S.drive.owned && S.drive.on);   // take-away counter and drive-in both keep serving until the shop closes
 const dineOpen = () => isOpen() && hourNow() < CLOSE_H;                // dining room only
 const driveOpen = () => isOpen() && (hourNow() < CLOSE_H || takeLate());   // drive-in keeps the take-away hours
 const dayEndH = () => (takeLate() ? TAKE_CLOSE_H : CLOSE_H);
@@ -343,7 +343,7 @@ function updateClock(dt) {                                  // the clock only ru
   S.clock += dt * CLOCK_SPEED;
   if (was < CLOSE_H * 60 && S.clock >= CLOSE_H * 60 && takeLate() && S.clock < TAKE_CLOSE_H * 60) {
     R.custs.filter(c => c.state === 'queue').forEach(c => leave(c, false));
-    toast(`🌙 The dining room is closed – the 🛍️ take-away counter and 🚗 drive-in stay open until ${TAKE_CLOSE_H}:00`, 'good');
+    toast(`🌙 The dining room is closed – ${S.take.on ? '🛍️ take-away' : ''}${S.take.on && S.drive.owned && S.drive.on ? ' and ' : ''}${S.drive.owned && S.drive.on ? '🚗 drive-in' : ''} stay open until ${TAKE_CLOSE_H}:00, when the shop closes`, 'good');
   }
   if (S.clock >= dayEndH() * 60) endDay(true);
 }
