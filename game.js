@@ -36,9 +36,10 @@ const TIERS = [
   { name: 'Palace Parlor',cost: 40000, lvl: 15, tables: 12, price: 1.60, rate: 1.75, pat: 1.45, staff: 12, wall: '#e8d4ff', sign: '🏰' },
 ];
 const ROLES = {
-  waiter:  { name: 'Waiter',  e: '🤵', hire: 80,  wage: 6,  desc: 'Takes orders & serves tables (upgrade the tray to handle several at once)' },
+  waiter:  { name: 'Waiter',  e: '🤵', hire: 80,  wage: 6,  desc: 'Takes orders & serves food (upgrade the tray to handle several at once) · tidies tables until you hire a cleaner' },
   chef:    { name: 'Chef',    e: '👨‍🍳', hire: 200, wage: 10, desc: 'Machines work faster (+12%/lvl)' },
   cashier: { name: 'Cashier', e: '💁', hire: 150, wage: 8,  desc: 'Takes take-away orders at the counter (also hands them over if there is no packer) · +5%/lvl tips' },
+  cleaner: { name: 'Cleaner', e: '🧹', hire: 140, wage: 7,  desc: 'Collects dirty dishes from every table and dumps them in the bin – waiters then only take orders & serve food' },
   packer:  { name: 'Packer',  e: '🛍️', hire: 120, wage: 7,  desc: 'Checks & packs take-away orders and hands them over fast · +6%/lvl take-away pay' },
 };
 const TRAITS = {
@@ -50,7 +51,7 @@ const TRAITS = {
 const NAMES_F = ['Mia', 'Sara', 'Aiko', 'Priya', 'Zoe', 'Luna', 'Hana', 'Chloe', 'Maya', 'Nadia', 'Sanduni'];
 const NAMES_M = ['Kasun', 'Nimal', 'Ken', 'Leo', 'Omar', 'Ravi', 'Tom', 'Ben', 'Dilan', 'Kamal', 'Jack'];
 const isFemale = s => s.g ? s.g === 'f' : NAMES_F.includes(s.name);       // works for staff and candidates
-const ROLE_EMO = { waiter: ['🤵‍♂️', '🤵‍♀️'], chef: ['👨‍🍳', '👩‍🍳'], cashier: ['💁‍♂️', '💁‍♀️'], packer: ['🧑', '👩'] };
+const ROLE_EMO = { waiter: ['🤵‍♂️', '🤵‍♀️'], chef: ['👨‍🍳', '👩‍🍳'], cashier: ['💁‍♂️', '💁‍♀️'], packer: ['🧑', '👩'], cleaner: ['🧑', '👩'] };
 const roleEmoji = s => ROLE_EMO[s.role][isFemale(s) ? 1 : 0];
 const roleName = s => s.role === 'waiter' ? (isFemale(s) ? 'Waitress' : 'Waiter') : ROLES[s.role].name;
 const BUILD = {
@@ -226,6 +227,9 @@ function addXp(n) {
     if (S.level === 3) unl.push('♻️ Recycle bin available');
     if (S.level === 4) unl.push('🚗 Drive-in (after $1,000 earned)');
     if (S.level === 5) unl.push('🏙️ City spaces unlocked!');
+    if (S.level === CASHIER_LVL) unl.push('💁 Cashier can be hired – runs the till & take-away counter');
+    if (S.level === PACKER_LVL) unl.push('🛍️ Packer can be hired – packs take-away orders');
+    if (S.level === CLEANER_LVL) unl.push('🧹 Cleaner can be hired (Staff tab)');
     snd('level'); toast(`🎉 Level ${S.level}! +$${bonus}` + (unl.length ? ' — ' + unl.join(', ') : ''), 'lv');
     R.ui.dirty = 1;
   }
@@ -321,6 +325,7 @@ function sale(c, mult) {
   const happy = c.pat > c.maxPat * 0.45;
   const pay = priceOf(c.item) * (happy ? 1.1 : 1) * mult;
   gain(Math.round(pay * 10) / 10, c.x, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
+  const ch = staffBy('cashier')[0]; if (ch && ch.run) { ch.run.ring = 1.4; ch.served++; const tip = Math.round(pay * tipBonus() * 10) / 10; if (tip > 0) float(ch.run.x, ch.run.y - 38, '💵 +' + tip + ' tip', '#2b8a3e'); }
   burst('coin', c.x, c.y - 12, 4); if (happy) burst('heart', c.x, c.y - 26, 3);
   if (c.takeaway || !c.seat) { if (S.bin.owned) S.bin.waste += 1; } else addDirty(c.seat);   // dine-in leaves dishes on the table
 }
@@ -418,7 +423,7 @@ function waiterTick(s, dt) {
       if (r) { r.claimed = s; w.job = r; w.state = 'toPass'; break; }
       const c = near(R.custs.filter(c => c.state === 'needOrder' && !c.claimed && !(c.takeaway && tkOrd)));
       if (c) { c.claimed = s; w.cust = c; w.state = 'toCust'; break; }
-      const dd = near(R.dirty.filter(d => !d.claimed || !S.staff.includes(d.claimed)));
+      const dd = staffBy('cleaner').length ? null : near(R.dirty.filter(d => !d.claimed || !S.staff.includes(d.claimed)));   // a cleaner takes over the dishes
       if (dd) { dd.claimed = s; w.dirt = dd; w.state = 'toDirty'; break; }
       // nothing to do: patrol the aisles looking for guests who need help
       w.wt = (w.wt === undefined ? 0 : w.wt) - dt;
@@ -465,6 +470,33 @@ function waiterTick(s, dt) {
     case 'taking':
       w.t -= dt;
       if (w.t <= 0) { (w.batch || []).forEach(c => takeOrder(c)); w.batch = []; w.cust = null; w.state = 'idle'; } break;
+  }
+}
+/* Cleaner: collects dirty dishes from the tables, walks out the back door and empties them into the dustbin */
+const CLEANER_LVL = 6, CASHIER_LVL = 5, PACKER_LVL = 10;
+const roleOpen = r => r === 'cashier' ? S.level >= CASHIER_LVL : r === 'packer' ? S.level >= PACKER_LVL : r === 'cleaner' ? S.level >= CLEANER_LVL : true;
+function cleanerTick(s, dt) {
+  const w = runOf(s, { x: DOOR.x, y: 380, state: 'idle' });
+  const sp = 82 * (1 + 0.2 * (s.lvl - 1)) * S.pace * (s.trait === 'fast' ? 1.15 : 1) * (R.unpaid > 0 ? 0.7 : 1), cap = 8 + 4 * (s.lvl - 1);
+  if (w.dirt && !R.dirty.includes(w.dirt)) { w.dirt = null; if (w.state === 'toDirty') w.state = 'idle'; }
+  switch (w.state) {
+    case 'idle': {
+      const near = R.dirty.filter(d => !d.claimed || d.claimed === s || !S.staff.includes(d.claimed))
+        .reduce((b, o) => (!b || Math.hypot(o.x - w.x, o.y - w.y) < Math.hypot(b.x - w.x, b.y - w.y) ? o : b), null);
+      if (near) { near.claimed = s; w.dirt = near; w.state = 'toDirty'; break; }
+      w.wt = (w.wt === undefined ? 0 : w.wt) - dt;
+      if (!w.wp || w.wt <= 0) { w.wp = pick(AISLES); w.wt = rnd(5, 9); }
+      walkTo(w, w.wp[0], w.wp[1], sp * 0.5, dt); break;
+    }
+    case 'toDirty':
+      if (walkTo(w, w.dirt.seat.x, w.dirt.seat.y, sp, dt)) {
+        const group = R.dirty.filter(d => d === w.dirt || ((!d.claimed || d.claimed === s) && Math.hypot(d.x - w.dirt.x, d.y - w.dirt.y) < 190));
+        const take = []; let n = 0;
+        group.forEach(d => { if (n + d.n <= cap || !take.length) { take.push(d); n += d.n; } });
+        takeDirty(take); w.trash = n; w.dirt = null; w.state = 'toBin';
+      } break;
+    case 'toBin':
+      if (walkTo(w, BIN.x, BIN.y - 14, sp, dt)) { dumpTrash(w.trash, w.x, w.y); s.served += w.trash; w.trash = 0; w.state = 'idle'; } break;
   }
 }
 function staticStaffTick(s, dt) {
@@ -642,7 +674,7 @@ function update(dt) {
     const n = spawnGroup(); R.spawnT = rnd(3.5, 6) * Math.max(1, n * 0.8) / f;
   }
   updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateTruck(dt); updateEconomy(dt);
-  S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
+  S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : s.role === 'cleaner' ? cleanerTick(s, dt) : staticStaffTick(s, dt)));
   separatePeople(dt); updateParticles(dt);
   R.fx.forEach(f => { f.t += dt; f.y -= 22 * dt; }); R.fx = R.fx.filter(f => f.t < 1.4);
 }
@@ -803,7 +835,8 @@ function draw() {
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
   S.staff.forEach(s => { if (!s.run) return; const w = s.run; txt(s.name, w.x, w.y + 36, 10, '#6b4a5a');
-    if (w.state === 'taking') txt(s.role === 'chef' ? '🍳' : '📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
+    if (w.ring > 0) { w.ring -= 1 / 60; if (s.role === 'cashier') txt('💵 ka-ching', w.x + 4, w.y - 38 - (1.4 - w.ring) * 6, 10, '#2b8a3e'); }
+    if (w.state === 'taking') txt(s.role === 'chef' ? '🍳' : s.role === 'cashier' ? '🧾' : '📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
   { const P = R.player; ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 33, 30, 13); txt('YOU', P.x, P.y + 39, 10, '#fff');
     if (P.trash) { emo('🍽️', P.x - 20, P.y - 20, 16); txt('×' + P.trash, P.x - 20, P.y - 8, 10, '#c92a2a'); }
     const tg = P.carry ? P.carry.cust : (R.custs.find(c => c.state === 'needOrder') || R.ready[0]);
@@ -872,7 +905,7 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 function spend(c) { if (S.money < c) { toast('Not enough money 💸', 'bad'); return false; } S.money -= c; return true; }
 function genCands() {
   R.cands = Array.from({ length: 3 }, () => {
-    const role = pick(['waiter', 'waiter', 'chef', 'cashier', 'packer']);
+    const role = pick(['waiter', 'waiter', 'chef', 'cashier', 'packer'].filter(roleOpen));
     const trait = pick(['fast', 'friendly', 'efficient', 'none', 'none']);
     const g = Math.random() < 0.5 ? 'f' : 'm';
     return { role, trait, g, name: pick(g === 'f' ? NAMES_F : NAMES_M), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
@@ -884,7 +917,13 @@ const A = {
   buyMach: k => { if (S.level < MACH[k].unlock) return; if (spend(MACH[k].cost)) { S.mach[k] = 1; toast(`${MACH[k].name} installed!`, 'good'); } },
   buyTable: () => { if (S.tables >= tier().tables) return toast('Upgrade the shop for more space first', 'bad'); if (spend(60 * Math.pow(1.6, S.tables))) { S.tables++; rebuildSeats(); } },
   upTier: () => { const n = TIERS[S.tier]; if (!n) return; if (S.level < n.lvl) return toast('Reach level ' + n.lvl, 'bad'); if (spend(n.cost)) { S.tier++; toast(`🏗️ Shop upgraded to ${n.name}!`, 'lv'); } },
-  hire: i => { const c = R.cands[i]; if (!c) return; if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
+  hireRole: role => {
+    if (role !== 'cleaner' || S.level < CLEANER_LVL) return;
+    if (staffBy('cleaner').length >= 2) return toast('You already have 2 cleaners', 'bad');
+    if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad');
+    if (spend(ROLES.cleaner.hire)) { const g = Math.random() < 0.5 ? 'f' : 'm'; const nm = pick(g === 'f' ? NAMES_F : NAMES_M); S.staff.push({ id: S.nextId++, role: 'cleaner', name: nm, g, lvl: 1, trait: 'none', served: 0 }); toast(`🧹 ${nm} hired as Cleaner – waiters will now only take orders & serve food`, 'good'); }
+  },
+  hire: i => { const c = R.cands[i]; if (!c) return; if (!roleOpen(c.role)) { genCands(); return toast('That role is not unlocked yet', 'bad'); } if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
   upTray: id => { const s = S.staff.find(x => x.id == id); if (s && (s.tray || 0) < 3 && spend(trayCost(s))) { s.tray = (s.tray || 0) + 1; toast(`🍽️ ${s.name} can now carry ${trayCap(s)} orders per trip`, 'good'); } },
   upStaff: id => { const s = S.staff.find(x => x.id == id); if (s && s.lvl < 8 && spend(upCost(s))) { s.lvl++; toast(`${s.name} is now level ${s.lvl}`, 'good'); } },
   fireMode: () => { R.ui.fire = !R.ui.fire; },
@@ -978,6 +1017,10 @@ function pStaff() {
       <small>Wage ${$$(wage(s))}/payday · served ${s.served}</small>${s.role === 'waiter' ? `<small>🍽️ Tray: takes &amp; carries <b>${trayCap(s)}</b> order(s) per trip</small>` : ''}</div>
       <div style="display:flex;flex-direction:column;gap:4px">${s.lvl < 8 ? btn('⬆ ' + $$(upCost(s)), 'upStaff', s.id, upCost(s), 'sm') : '<span class="pill">MAX</span>'}${s.role === 'waiter' ? ((s.tray || 0) < 3 ? btn('🍽️ Tray ' + $$(trayCost(s)), 'upTray', s.id, trayCost(s), 'sm blue') : '<span class="pill">TRAY MAX</span>') : ''}</div></div>`;
   });
+  const nCl = staffBy('cleaner').length;
+  h += `<h3>🧹 Cleaning crew</h3><div class="card ${S.level < CLEANER_LVL ? 'lock' : ''}"><div class="ic">🧹</div><div class="tx"><b>Cleaner</b> <span class="pill">${nCl}/2</span>
+    <small>${ROLES.cleaner.desc}</small><small>${S.level < CLEANER_LVL ? '🔒 Unlocks at level ' + CLEANER_LVL : 'Wage ' + $$(ROLES.cleaner.wage) + '/payday'}</small></div>
+    ${S.level >= CLEANER_LVL && nCl < 2 ? btn('Hire ' + $$(ROLES.cleaner.hire), 'hireRole', 'cleaner', ROLES.cleaner.hire) : ''}</div>`;
   h += `<h3>⚙️ Manage team</h3>`;
   if (!R.ui.fire) h += `<div class="row">${btn('🚪 Show dismiss options…', 'fireMode', undefined, undefined, 'sm ghost')}</div><small>Dismissing staff is hidden here so it can't be tapped by accident.</small>`;
   else h += `<div class="card" style="background:#fff0f0"><div class="tx"><b>⚠️ Dismiss staff</b><small>Tap a name, then confirm. This cannot be undone and the hiring fee is not refunded.</small>

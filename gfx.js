@@ -48,8 +48,8 @@ function drawPerson(c, L, x, y, o = {}) {
   if (o.moving) { c.translate(0, -Math.abs(Math.sin(o.ph || 0)) * 1.8); c.translate(0, 27); c.rotate(0.07); c.translate(0, -27); }      // step bounce + lean into the walk
   else if (!sit) c.translate(0, Math.sin(t * 2 + (L.seed || 0)) * 0.5);                                                                // idle breathing
   const dressUni = f && (uni === 'waiter' || uni === 'cashier' || uni === 'chef');
-  const skirt = dressUni || (f && L.skirt && uni !== 'player');
-  const topCol = { waiter: '#ffffff', chef: '#ffffff', cashier: '#4c6ef5', player: '#ff6b9d', packer: '#ffffff' }[uni] || L.top;
+  const skirt = dressUni || (f && L.skirt && uni !== 'player' && uni !== 'packer' && uni !== 'cleaner');
+  const topCol = { waiter: '#ffffff', chef: '#ffffff', cashier: '#4c6ef5', player: '#ff6b9d', packer: '#ffffff', cleaner: '#1098ad' }[uni] || L.top;
   const skirtCol = dressUni ? { waiter: '#e8567a', chef: '#ffffff', cashier: '#4c6ef5' }[uni] : L.bot;
   const legCol = skirt ? skin : uni === 'chef' ? '#5a5a6e' : uni ? '#33334d' : L.bot;
   const hipY = 10 + sy, ty0 = -4 + sy, hy0 = -14 + sy;
@@ -80,6 +80,7 @@ function drawPerson(c, L, x, y, o = {}) {
     else { gR(c, -6.5, ty0, 4.5, 15, '#22222e'); gR(c, 2, ty0, 4.5, 15, '#22222e'); gP(c, [[0, ty0 + 1], [-4, ty0 - 1], [-4, ty0 + 3.5]], '#e03131'); gP(c, [[0, ty0 + 1], [4, ty0 - 1], [4, ty0 + 3.5]], '#e03131'); }
   } else if (uni === 'chef') { gC(c, -1.8, ty0 + 5, 1.1, '#bbb'); gC(c, 1.8, ty0 + 5, 1.1, '#bbb'); gC(c, -1.8, ty0 + 10, 1.1, '#bbb'); gC(c, 1.8, ty0 + 10, 1.1, '#bbb'); }
   else if (uni === 'cashier') { if (f) gP(c, [[-4, ty0 + 6], [4, ty0 + 6], [7, ty0 + 22], [-7, ty0 + 22]], '#dbe4ff'); else gP(c, [[0, ty0], [-2, ty0 + 4], [0, ty0 + 12], [2, ty0 + 4]], '#fff'); }
+  else if (uni === 'cleaner') { gR(c, -6.5, ty0 + 1, 13, 14, '#ffd43b'); gR(c, -6.5, ty0 + 6, 13, 2, '#ffffffcc'); gR(c, -6.5, ty0 + 11, 13, 2, '#ffffffcc'); gR(c, -1, ty0 + 1, 2, 14, '#1098ad'); }
   else if (uni === 'packer') { gR(c, -5.5, ty0 + 3, 11, 13, '#37b24d'); gR(c, -3, ty0 + 7, 6, 4, '#2b8a3e'); gT(c, '✔', 0, ty0 + 9, 5, '#fff'); }
   else if (uni === 'player') { gR(c, -5.5, ty0 + 5, 11, 11, '#ffffff'); gP(c, [[-5.5, ty0 + 5], [5.5, ty0 + 5], [3, ty0 + 1], [-3, ty0 + 1]], '#fff'); gR(c, -3, ty0 + 8, 6, 3, '#ffd6e0'); }
   // arms
@@ -91,18 +92,19 @@ function drawPerson(c, L, x, y, o = {}) {
     if (o.eat && s === 1) { hx = 3.2; hy = hy0 + 4 + Math.sin(t * 6) * 1.2; }
     gL(c, s * 6, shY, hx, hy, topCol === '#ffffff' && uni !== 'waiter' && uni !== 'chef' ? '#ddd' : topCol, 4.4); gC(c, hx, hy, 2.5, skin);
   }
+  if (uni === 'cleaner' && !o.carry) { gL(c, 11, -14 + sy, 13, 26, '#8a5a2b', 1.8); gE(c, 13, 26, 4.8, 2.2, '#e9ecef', '#00000022'); }     // mop
   // head
   gR(c, -2, -8 + sy, 4, 4, skin);
   gC(c, 0, hy0, 7.2, skin, '#00000022'); gC(c, -7.2, hy0 + 1, 1.6, skin); gC(c, 7.2, hy0 + 1, 1.6, skin);
   if (o.mood === 'angry') gC(c, 0, hy0, 7.2, '#ff2d2d30');
   if (o.back) {                                                   // seen from behind: all hair, no face
-    gC(c, 0, hy0 + 0.5, 7.6, L.hs === 'bald' ? skin : (L.hs === 'cap' || uni === 'player') ? L.top : (uni === 'packer' ? '#37b24d' : L.hair));
+    gC(c, 0, hy0 + 0.5, 7.6, L.hs === 'bald' ? skin : (L.hs === 'cap' || uni === 'player') ? L.top : (uni === 'packer' ? '#37b24d' : uni === 'cleaner' ? '#1098ad' : L.hair));
     if (uni === 'player' || uni === 'packer' || L.hs === 'cap') gR(c, -7.6, hy0 - 1, 15.2, 2, '#00000022');
   } else {
   const hc = L.hair;
-  const cap = () => { const cc = uni === 'packer' ? '#37b24d' : L.top; c.fillStyle = cc; c.beginPath(); c.arc(0, hy0, 7.7, Math.PI, TAU); c.closePath(); c.fill(); gR(c, 1, hy0 - 3.6, 9, 2.4, cc); };
+  const cap = () => { const cc = uni === 'packer' ? '#37b24d' : uni === 'cleaner' ? '#1098ad' : L.top; c.fillStyle = cc; c.beginPath(); c.arc(0, hy0, 7.7, Math.PI, TAU); c.closePath(); c.fill(); gR(c, 1, hy0 - 3.6, 9, 2.4, cc); };
   const top = () => { c.fillStyle = hc; c.beginPath(); c.arc(0, hy0, 7.7, Math.PI, TAU); c.closePath(); c.fill(); };
-  if (uni === 'player' || uni === 'packer') cap();
+  if (uni === 'player' || uni === 'packer' || uni === 'cleaner') cap();
   else if (L.hs === 'cap') cap();
   else if (L.hs === 'bald') { gR(c, -7.5, hy0 - 2, 2, 5, hc); gR(c, 5.5, hy0 - 2, 2, 5, hc); }
   else if (L.hs === 'curly') { top(); for (let i = -3; i <= 3; i++) gC(c, i * 2.4, hy0 - 6.8 + Math.abs(i) * 0.6, 3.1, hc); }
