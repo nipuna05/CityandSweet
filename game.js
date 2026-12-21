@@ -522,8 +522,14 @@ function draw() {
   // staff (non-waiters first)
   S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); if (w.carry) emo(w.carry.e, w.x + 14, w.y - 12, 16); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
   // you
-  { const P = R.player; ctx.fillStyle = '#ff6b9d44'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 16, 7, 0, 0, 7); ctx.fill();
-    emo(P.face, P.x, P.y, 32); txt('YOU', P.x, P.y + 24, 10, '#d6336c'); if (P.carry) emo(P.carry.item.e, P.x + 16, P.y - 14, 20); }
+  { const P = R.player, pu = 1 + Math.sin(tm * 5) * 0.12;
+    ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 20 * pu, 9 * pu, 0, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ff6b9d44'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 18, 8, 0, 0, 7); ctx.fill();
+    emo(P.face, P.x, P.y, 36); ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 26, 30, 13); txt('YOU', P.x, P.y + 32, 10, '#fff');
+    if (P.carry) emo(P.carry.item.e, P.x + 18, P.y - 16, 22);
+    // bouncing arrow over what to do next
+    const tg = P.carry ? P.carry.cust : (R.custs.find(c => c.state === 'needOrder') || R.ready[0]);
+    if (tg) emo('👇', tg.x, tg.y - (tg.cust ? 22 : 58) + Math.sin(tm * 7) * 5, 22); }
   // customers
   R.custs.slice().sort((a, b) => a.y - b.y).forEach(c => {
     ctx.globalAlpha = c.state === 'leaving' ? 0.8 : 1;
@@ -624,6 +630,11 @@ $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#p
 function syncBtns() {
   $('#sound').textContent = S.mute ? '🔇' : '🔊';
   $('#daily').style.display = dailyReady() ? '' : 'none';
+  const P = R.player, need1 = R.custs.some(c => c.state === 'needOrder');
+  $('#hint').textContent = P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
+    : need1 ? 'Walk up to a customer with a 🔔 bubble to take their order (waiters help too).'
+    : R.ready.length ? 'An order is ready! Walk to the PICK-UP counter, grab it, then serve the customer.'
+    : 'You are the 🙋 – move with arrow keys / WASD / the on-screen D-pad. Take orders and serve food yourself!';
   const g = GOALS[S.goal];
   $('#goal').textContent = g ? `🎯 Goal ${S.goal + 1}/${GOALS.length}: ${g.t}  (reward $${fmt(g.r)})` : '🏆 All goals complete - keep growing your empire!';
 }
