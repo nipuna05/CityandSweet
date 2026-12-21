@@ -84,3 +84,5 @@ h3{display:flex;align-items:center;gap:6px;border-bottom:2px dotted #ffd0dd;padd
 
 #openbtn{background:linear-gradient(#37b24d,#2b8a3e);color:#fff}#openbtn.ghost{background:#fff;color:#c92a2a}#openbtn.pulse{animation:pulse 1s infinite alternate}
 #clock{cursor:pointer}
+
+.plot .dot{position:absolute;top:2px;right:6px;color:#f59f00;font-size:13px;animation:pulse 1s infinite alternate}.plot{position:relative}

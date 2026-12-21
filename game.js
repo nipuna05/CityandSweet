@@ -74,6 +74,26 @@ const BUILD = {
   icecafe: { name: 'Ice-cream Parlor', e: '🍦', cost: 2500, inc: 2.4, lvl: 9,  perk: 'sweet', pv: 0.02, d: 'Sweet prices +2%/lvl' },
   recycle: { name: 'Recycling Plant',  e: '♻️', cost: 1800, inc: 1.0, lvl: 6,  perk: 'fert',  pv: 0.15, d: 'Fertilizer price +15%/lvl' },
 };
+/* Buildings make goods + cash that you COLLECT by hand. Goods go to the shop pantry and make matching orders cook faster and sell for more. */
+const GOODS = {
+  fruit:  { name: 'Fresh fruit',      e: '🍎', for: i => i.cat === 'juice',                          d: 'juice & fruit-salad orders' },
+  dough:  { name: 'Fresh dough',      e: '🥐', for: i => i.cat === 'cake',                           d: 'cake & cupcake orders' },
+  sugar:  { name: 'Sweet mix',        e: '🍭', for: i => i.cat === 'sweet' && !['sundae', 'split'].includes(i.id), d: 'donut & candy orders' },
+  cream:  { name: 'Ice-cream mix',    e: '🍦', for: i => ['sundae', 'split', 'saladic'].includes(i.id), d: 'sundae, split & salad + ice cream' },
+  special:{ name: "Chef's specials",  e: '🍲', for: i => true,                                        d: 'any order (used when no matching goods)' },
+};
+const MAKES = { farm: 'fruit', bakery: 'dough', candyf: 'sugar', icecafe: 'cream', resto: 'special', recycle: 'fert' };
+const PANTRY_CAP = 40, FRESH_SPEED = 1.5, FRESH_PRICE = 1.12;
+const plotRate = p => BUILD[p.b].inc * (1 + 0.6 * (p.lvl - 1));            // cash per second
+const plotMake = p => 0.05 * (1 + 0.6 * (p.lvl - 1));                       // goods per second (1 per 20 s at L1)
+const plotCashCap = p => plotRate(p) * 600, plotStockCap = p => 10 + 6 * (p.lvl - 1);
+function accrue(p, secs) {
+  if (!p.b) return;
+  p.cash = Math.min(plotCashCap(p), (p.cash || 0) + plotRate(p) * secs);
+  p.stock = Math.min(plotStockCap(p), (p.stock || 0) + plotMake(p) * secs);
+}
+const goodFor = it => Object.keys(GOODS).find(k => k !== 'special' && GOODS[k].for(it) && (S.goods[k] || 0) >= 1) || ((S.goods.special || 0) >= 1 ? 'special' : null);
+const readyCash = () => S.plots.reduce((a, p) => a + (p.b ? (p.cash || 0) : 0), 0);
 const DECOR = [
   { id: 'flower',  name: 'Flower Bed', e: '🌷', cost: 60,    b: 0.5, max: 12 },
   { id: 'tree',    name: 'Tree',       e: '🌳', cost: 100,   b: 1,   max: 10 },
@@ -96,7 +116,7 @@ function freshState() {
     money: 120, xp: 0, level: 1, rating: 4.0, earned: 0, served: 0,
     tier: 1, tables: 2,
     mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 },
-    clock: 6 * 60, day: 1, open: false,
+    clock: 6 * 60, day: 1, open: false, goods: {},
     staff: [{ id: 1, role: 'waiter', name: 'Mia', g: 'f', lvl: 1, trait: 'none', served: 0 }],
     nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 },
@@ -108,7 +128,7 @@ function freshState() {
   };
 }
 let S = load();
-S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); if (typeof S.clock !== 'number' || S.clock < 360 || S.clock >= 1320) S.clock = 360; if (!S.day) S.day = 1; S.open = false;   // the player opens the shop each day
+S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); S.goods = S.goods || {}; if (typeof S.clock !== 'number' || S.clock < 360 || S.clock >= 1320) S.clock = 360; if (!S.day) S.day = 1; S.open = false;   // the player opens the shop each day
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -174,8 +194,8 @@ function openShop() {
   toast(`🌅 Day ${S.day} – shop open! The clock starts at ${fmtClock()}. Fresh ${PERIODS[0].n.toLowerCase()} menu!`, 'good');
 }
 const priceOf = it => it.price * tier().price * perk(it.cat) * (1 + tipBonus());
-const passiveInc = () => S.plots.reduce((a, p) => a + (p.b ? BUILD[p.b].inc * (1 + 0.6 * (p.lvl - 1)) : 0), 0) +
-  CITIES.reduce((a, c) => a + (S.cities[c.id] && c.inc ? c.inc * S.cities[c.id] : 0), 0);
+const plotsInc = () => S.plots.reduce((a, p) => a + (p.b ? plotRate(p) : 0), 0);
+const passiveInc = () => CITIES.reduce((a, c) => a + (S.cities[c.id] && c.inc ? c.inc * S.cities[c.id] : 0), 0);
 const fertPrice = () => 6 * (1 + 0.25 * (S.bin.lvl - 1)) * perk('fert');
 const driveUnlocked = () => S.level >= 4 && S.earned >= 1000;
 const binUnlocked = () => S.level >= 3;
@@ -364,7 +384,8 @@ function updateCustomers(dt) {
 }
 function sale(c, mult) {
   const happy = c.pat > c.maxPat * 0.45;
-  const pay = priceOf(c.item) * (happy ? 1.1 : 1) * mult;
+  const pay = priceOf(c.item) * (happy ? 1.1 : 1) * mult * (c.fresh ? FRESH_PRICE : 1);
+  if (c.fresh) float(c.x, c.y - 44, '🌿 fresh +12%', '#2b8a3e');
   gain(Math.round(pay * 10) / 10, c.x, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
   const ch = staffBy('cashier')[0]; if (ch && ch.run) { ch.run.ring = 1.4; ch.served++; const tip = Math.round(pay * tipBonus() * 10) / 10; if (tip > 0) float(ch.run.x, ch.run.y - 38, '💵 +' + tip + ' tip', '#2b8a3e'); }
   burst('coin', c.x, c.y - 12, 4); if (happy) burst('heart', c.x, c.y - 26, 3);
@@ -421,9 +442,9 @@ function updateKitchen(dt) {
     const lv = S.mach[m]; if (!lv) continue;
     const mine = R.jobs.filter(j => j.item.m === m);
     let act = mine.filter(j => j.active);
-    mine.filter(j => !j.active).forEach(j => { if (act.length < machSlots(lv)) { j.active = true; act.push(j); } });
+    mine.filter(j => !j.active).forEach(j => { if (act.length < machSlots(lv)) { j.active = true; act.push(j); const g = goodFor(j.item); if (g) { S.goods[g]--; j.fresh = g; float(MACH[m].x, 44, GOODS[g].e + ' fresh!', '#2b8a3e'); } } });
     act.forEach(j => {
-      j.prog += dt * machSpeed(lv);
+      j.prog += dt * machSpeed(lv) * (j.fresh ? FRESH_SPEED : 1);
       if (j.prog >= j.item.time) { j.done = true; finishJob(j); }
     });
   }
@@ -432,9 +453,9 @@ function updateKitchen(dt) {
 }
 function finishJob(j) {
   if (j.car) {            // drive-in: fully automatic – built, packed and handed over
-    j.car.ready = true; return;       // the car now waits at the window to receive it
+    j.car.fresh = !!j.fresh; j.car.ready = true; return;       // the car now waits at the window to receive it
   }
-  R.ready.push({ item: j.item, cust: j.cust, x: 0, y: 0, claimed: null, t: 0 }); layoutReady(); snd('pop');
+  j.cust.fresh = !!j.fresh; R.ready.push({ item: j.item, cust: j.cust, x: 0, y: 0, claimed: null, t: 0 }); layoutReady(); snd('pop');
 }
 
 /* ---------------------------  WAITERS  --------------------------- */
@@ -585,7 +606,7 @@ function updateDrive(dt) {
     if (c.state === 'handover') {
       c.ht += dt;
       if (c.ht >= 1.2) {
-        const pay = priceOf(c.item) * 1.1;
+        const pay = priceOf(c.item) * 1.1 * (c.fresh ? FRESH_PRICE : 1);
         gain(Math.round(pay * 10) / 10, c.x - 30, c.y - 20); addXp(c.item.xp); S.served++; rate(true); burst('coin', c.x, c.y - 10, 4); burst('heart', c.x, c.y - 24, 2);
         if (S.bin.owned) S.bin.waste += 0.5;
         c.left = true; c.state = 'leave';
@@ -643,6 +664,7 @@ function updateTruck(dt) {
 /* ---------------------------  ECONOMY TICKS  --------------------------- */
 const wageTotal = () => Math.round(S.staff.reduce((a, s) => a + wage(s), 0) * S.pace * S.pace);
 function updateEconomy(dt) {
+  S.plots.forEach(p => accrue(p, dt));
   R.passiveAcc += passiveInc() * dt;
   if (R.passiveAcc >= 1) { const n = Math.floor(R.passiveAcc); R.passiveAcc -= n; gain(n); }
   if (R.unpaid > 0) R.unpaid -= dt;
@@ -1021,6 +1043,17 @@ const A = {
     else R.ui.plot = R.ui.plot === i ? null : i;
   },
   build: k => { const i = R.ui.plot, p = S.plots[i]; const d = BUILD[k]; if (S.level < d.lvl) return toast('Reach level ' + d.lvl, 'bad'); if (spend(d.cost)) { p.b = k; p.lvl = 1; toast(`${d.e} ${d.name} built!`, 'good'); } },
+  collect: i => {
+    const p = S.plots[i]; if (!p || !p.b) return;
+    const cash = Math.floor(p.cash || 0), n = Math.floor(p.stock || 0), g = MAKES[p.b]; let msg = '';
+    if (cash > 0) { gain(cash); msg += `+$${cash} `; p.cash -= cash; }
+    if (n > 0) {
+      if (g === 'fert') { if (S.bin.owned) { S.bin.fert += n; msg += `♻️ ${n} fertilizer to the eco booth `; } else { const m = Math.round(n * fertPrice()); gain(m); msg += `♻️ fertilizer sold +$${m} `; } p.stock -= n; }
+      else { const put = Math.min(n, PANTRY_CAP - (S.goods[g] || 0)); S.goods[g] = (S.goods[g] || 0) + put; msg += `${GOODS[g].e} ${put} ${GOODS[g].name.toLowerCase()} to the shop pantry `; if (put < n) msg += '(pantry full) '; p.stock -= put; }
+    }
+    if (msg) { toast('📦 ' + BUILD[p.b].name + ': ' + msg, 'good'); snd('coin'); } else toast('Nothing ready yet – production takes time', 'bad');
+  },
+  collectAll: () => { S.plots.forEach((p, i) => { if (p.b) A.collect(i); }); },
   upBuild: () => { const p = S.plots[R.ui.plot]; if (p.lvl < 5 && spend(Math.round(BUILD[p.b].cost * Math.pow(1.7, p.lvl)))) p.lvl++; },
   demolish: () => { const p = S.plots[R.ui.plot]; if (confirm('Demolish this building? (no refund)')) { p.b = null; p.lvl = 0; } },
   deco: id => { const d = DECOR.find(x => x.id === id); if ((S.deco[id] || 0) >= d.max) return; if (spend(Math.round(d.cost * Math.pow(1.25, S.deco[id] || 0)))) S.deco[id] = (S.deco[id] || 0) + 1; },
@@ -1030,6 +1063,9 @@ $('#body').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   snd('click'); A[b.dataset.a](b.dataset.k); render(true);
 });
+['pointerdown', 'mousedown', 'touchstart'].forEach(ev => $('#panel').addEventListener(ev, () => { panelHeld = true; }, { passive: true }));
+['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel'].forEach(ev => window.addEventListener(ev, () => { setTimeout(() => { panelHeld = false; }, 60); }));
+window.addEventListener('blur', () => { panelHeld = false; });
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { A.tab(b.dataset.k); render(true); } });
 $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#paceV').textContent = e.target.value + '%'; });
 function syncBtns() {
@@ -1045,7 +1081,7 @@ function syncBtns() {
     : 'You are the 🙋 – move with arrow keys / WASD / the on-screen D-pad. Take orders and serve food yourself!';
   const q = R.custs.filter(c => c.state === 'queue').length, ordering = R.custs.filter(c => c.state === 'needOrder').length, dirty = dirtyTotal();
   const chip = (ic, label, n, warn) => `<span class="chip${warn ? ' warn' : ''}">${ic} ${label} <b>${n}</b></span>`;
-  $('#status').innerHTML = chip('🚪', 'Waiting', q, q >= 4) + chip('🔔', 'Need order', ordering, ordering >= 3) + chip('🍳', 'Cooking', R.jobs.length, R.jobs.length >= 8) + chip('🛎️', 'Ready', R.ready.length, R.ready.length >= 4) + chip('🍽️', 'Dirty', dirty, dirty >= 6) + chip('🚗', 'Cars', R.cars.length, false) + chip('🧽', 'Clean', Math.round(cleanliness() * 100) + '%', cleanliness() < 0.6);
+  $('#status').innerHTML = chip('🚪', 'Waiting', q, q >= 4) + chip('🔔', 'Need order', ordering, ordering >= 3) + chip('🍳', 'Cooking', R.jobs.length, R.jobs.length >= 8) + chip('🛎️', 'Ready', R.ready.length, R.ready.length >= 4) + chip('🍽️', 'Dirty', dirty, dirty >= 6) + chip('🚗', 'Cars', R.cars.length, false) + chip('🧽', 'Clean', Math.round(cleanliness() * 100) + '%', cleanliness() < 0.6) + (S.plots.some(p => p.b) ? chip('📦', 'City ready', '$' + Math.floor(readyCash()), readyCash() >= 300) : '');
   const g = GOALS[S.goal];
   $('#goal').textContent = g ? `🎯 Goal ${S.goal + 1}/${GOALS.length}: ${g.t}  (reward $${fmt(g.r)})` : '🏆 All goals complete - keep growing your empire!';
 }
@@ -1082,6 +1118,8 @@ function pShop() {
     const c = machUpCost(k, l);
     h += `<div class="card"><div class="ic">${m.e}</div><div class="tx"><b>${m.name} L${l}</b><small>Speed ×${machSpeed(l).toFixed(2)} · ${machSlots(l)} parallel slot(s)</small></div>${l < 9 ? btn('⬆ ' + $$(c), 'upMach', k, c) : '<span class="pill">MAX</span>'}</div>`;
   }
+  { const pan = Object.keys(GOODS).filter(k => (S.goods[k] || 0) > 0).map(k => `<span class="pill">${GOODS[k].e} ${GOODS[k].name} ×${Math.floor(S.goods[k])}</span>`).join(' ');
+    h += `<h3>🧺 Pantry</h3><small>Goods from your city buildings. A matching order uses 1 unit: it cooks 50% faster and sells for +12%.</small><div class="row">${pan || '<small>Empty – build a Fruit Farm, Bakery… in the City tab and collect their goods.</small>'}</div>`; }
   h += `<h3>📋 Menu</h3><small>🕒 You open the shop each day (06:00–${CLOSE_H}:00) · right now people want <b>${PERIODS[periodNow()].n.toLowerCase()}</b> – the menu board shows the best sellers.</small><div class="row">`;
   ITEMS.forEach(i => { const ok = S.level >= i.lvl && S.mach[i.m]; h += `<span class="pill" style="opacity:${ok ? 1 : .45}">${i.e} ${i.name} ${ok ? $$(Math.round(priceOf(i))) : '🔒L' + i.lvl}</span>`; });
   return h + '</div>';
@@ -1138,16 +1176,22 @@ function pCity() {
   let h = `<h3>🏙️ City Spaces</h3>`;
   if (S.level < 5) return h + `<div class="card lock"><div class="ic">🔒</div><div class="tx">Reach <b>level 5</b> to buy land near your shop and build food-related buildings. (You are level ${S.level})</div></div>` + pDeco();
   const cost = Math.round(400 * Math.pow(1.5, S.plots.filter(x => x.own).length));
-  h += `<small>Next space costs ${$$(cost)} · passive income <b>${$$(Math.round(passiveInc() * 10) / 10)}/s</b></small><div class="grid" style="margin-top:6px">`;
-  S.plots.forEach((p, i) => { h += `<div class="plot ${p.own ? 'own' : ''} ${R.ui.plot === i ? 'sel' : ''}" data-a="plot" data-k="${i}">${p.b ? `<span class="e">${BUILD[p.b].e}</span>L${p.lvl}` : p.own ? '<span class="e">🟩</span>Empty' : '<span class="e">➕</span>' + $$(cost)}</div>`; });
+  const nb = S.plots.filter(p => p.b).length;
+  h += `<small>Next space costs ${$$(cost)} · buildings make <b>${$$(Math.round(plotsInc() * 10) / 10)}/s</b> + goods (collect them by hand) · branches earn ${$$(Math.round(passiveInc() * 10) / 10)}/s automatically</small>`;
+  if (nb) h += `<div class="card"><div class="ic">📦</div><div class="tx"><b>Ready to collect: ${$$(Math.floor(readyCash()))}</b><small>${S.plots.filter(p => p.b).map(p => (MAKES[p.b] === 'fert' ? '♻️' : GOODS[MAKES[p.b]].e) + Math.floor(p.stock || 0)).join(' ')} · goods go to the shop pantry</small></div>${btn('Collect all', 'collectAll', undefined, undefined, 'sm')}</div>`;
+  h += `<div class="grid" style="margin-top:6px">`;
+  S.plots.forEach((p, i) => { h += `<div class="plot ${p.own ? 'own' : ''} ${R.ui.plot === i ? 'sel' : ''}" data-a="plot" data-k="${i}">${p.b ? `<span class="e">${BUILD[p.b].e}</span>L${p.lvl}${(p.cash || 0) >= 5 || (p.stock || 0) >= 1 ? '<span class="dot">●</span>' : ''}` : p.own ? '<span class="e">🟩</span>Empty' : '<span class="e">➕</span>' + $$(cost)}</div>`; });
   h += '</div>';
   const i = R.ui.plot;
   if (i !== null && S.plots[i].own) {
     const p = S.plots[i];
     if (p.b) {
       const d = BUILD[p.b], up = Math.round(d.cost * Math.pow(1.7, p.lvl));
-      h += `<div class="card"><div class="ic">${d.e}</div><div class="tx"><b>${d.name} L${p.lvl}</b><small>${d.d} (now ${(d.pv * p.lvl * 100).toFixed(0)}%) · income ${(d.inc * (1 + 0.6 * (p.lvl - 1))).toFixed(1)}/s</small></div>
-        <div style="display:flex;flex-direction:column;gap:4px">${p.lvl < 5 ? btn('⬆ ' + $$(up), 'upBuild', undefined, up, 'sm') : '<span class="pill">MAX</span>'}${btn('Demolish', 'demolish', undefined, undefined, 'sm red')}</div></div>`;
+      const g = MAKES[p.b], gd = g === 'fert' ? { e: '♻️', name: 'Fertilizer', d: 'sold at the eco booth' } : GOODS[g];
+      h += `<div class="card"><div class="ic">${d.e}</div><div class="tx"><b>${d.name} L${p.lvl}</b><small>${d.d} (now ${(d.pv * p.lvl * 100).toFixed(0)}%)</small>
+        <small>🏭 Makes ${gd.e} <b>${gd.name}</b> – 1 every ${(1 / plotMake(p)).toFixed(0)}s · ${g === 'fert' ? 'goes to your eco booth' : 'fresh ' + gd.d + ' cook 50% faster &amp; sell +12%'}</small>
+        <small>📦 Stock <b>${Math.floor(p.stock || 0)}/${plotStockCap(p)}</b> · 💰 Cash <b>${$$(Math.floor(p.cash || 0))}</b> (max ${$$(Math.round(plotCashCap(p)))})</small></div>
+        <div style="display:flex;flex-direction:column;gap:4px">${btn('Collect', 'collect', i, undefined, 'sm')}${p.lvl < 5 ? btn('⬆ ' + $$(up), 'upBuild', undefined, up, 'sm') : '<span class="pill">MAX</span>'}${btn('Demolish', 'demolish', undefined, undefined, 'sm red')}</div></div>`;
     } else {
       h += `<h3>🔨 Build on this space</h3>`;
       Object.entries(BUILD).forEach(([k, d]) => { h += `<div class="card ${S.level < d.lvl ? 'lock' : ''}"><div class="ic">${d.e}</div><div class="tx"><b>${d.name}</b><small>${d.d} · income ${d.inc}/s · needs Lv ${d.lvl}</small></div>${btn($$(d.cost), 'build', k, d.cost)}</div>`; });
@@ -1172,8 +1216,11 @@ function pMap() {
   return h;
 }
 let lastHTML = '', lastTab = '';
+let lastTabs = '', panelHeld = false;           // never rebuild the panel under a finger/mouse that is pressing it, or the click is lost
 function render(force) {
-  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button data-a="tab" data-k="${k}" class="${R.ui.tab === k ? 'on' : ''}">${l}</button>`).join('');
+  if (panelHeld && !force) return;
+  const th = TABS.map(([k, l]) => `<button data-a="tab" data-k="${k}" class="${R.ui.tab === k ? 'on' : ''}">${l}</button>`).join('');
+  if (th !== lastTabs) { $('#tabs').innerHTML = th; lastTabs = th; }
   const h = { shop: pShop, staff: pStaff, svc: pSvc, city: pCity, map: pMap }[R.ui.tab]();
   if (h !== lastHTML) {
     const body = $('#body'), st = lastTab === R.ui.tab ? body.scrollTop : 0;
@@ -1192,6 +1239,7 @@ function hud() {
   rebuildSeats(); genCands();
   $('#pace').value = S.pace * 100; $('#paceV').textContent = Math.round(S.pace * 100) + '%';
   const away = Math.min((Date.now() - S.t) / 1000, 7200);
+  if (away > 60) S.plots.forEach(p => accrue(p, away * 0.5));
   if (away > 60 && passiveInc() > 0) { const g = Math.round(passiveInc() * away * 0.5); gain(g); toast(`Welcome back! Your buildings & branches earned $${fmt(g)} while you were away.`, 'good'); }
   render(true); syncBtns();
   let last = performance.now(), rt = 0, st = 0, gt = 0;
