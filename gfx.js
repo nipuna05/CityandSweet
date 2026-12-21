@@ -333,7 +333,26 @@ function drawChairGfx(c, st) {
   gE(c, st.x, st.y + 5, 10, 7, '#b5835a', '#8a5a2b', 1.2); gE(c, st.x, st.y + 4, 7.5, 5, '#d9a066');
   if (!top) gR(c, st.x - 9, st.y + 9, 18, 5, '#8a5a2b');
 }
+function drawSofaGfx(c, t) {                                           // two 3-seat sofas facing each other across the coffee table
+  const col = ['#c2557a', '#2f7f86', '#6b5fb5', '#c47a2c'][t.i % 4], dk = col + 'dd', hi = '#ffffff33';
+  const sofa = (y, top) => {
+    const x0 = t.tx - 54, w = 108;
+    gE(c, t.tx, y + 13, 56, 6, '#00000020');
+    if (top) gR(c, x0 + 2, y - 17, w - 4, 11, dk, '#0003', 1.2);                      // backrest above the sitters
+    gR(c, x0 - 3, y - 8, 9, 24, col, '#0003', 1.2); gR(c, x0 + w - 6, y - 8, 9, 24, col, '#0003', 1.2);   // armrests
+    gR(c, x0 + 4, y - 2, w - 8, 16, col, '#0003', 1.2);                                 // seat base
+    for (let i = 0; i < 3; i++) { const cx = t.tx - 36 + i * 36; gR(c, cx - 15, y - 2, 30, 13, '#ffffff22', '#0002', 1); gR(c, cx - 13, y - 1, 26, 3, hi); gC(c, cx, y + 4, 1.4, '#0003'); }
+    if (!top) gR(c, x0 + 2, y + 12, w - 4, 8, dk, '#0003', 1.2);                      // backrest in front (we see their backs)
+    gE(c, x0 + 10, y - (top ? 12 : -16), 5, 4, '#ffd43b', '#0002', 1); gE(c, x0 + w - 10, y - (top ? 12 : -16), 5, 4, '#fff', '#0002', 1);   // cushions
+  };
+  sofa(t.ty - 4, true); sofa(t.ty + 26, false);
+}
 function drawTableTopGfx(c, t, tm) {
+  if (t.kind === 'sofa') {                                              // low round coffee table with a vase and a cake stand
+    gE(c, t.tx, t.ty + 18, 22, 8, '#00000018'); gE(c, t.tx, t.ty + 15, 22, 9, '#a9713f'); gE(c, t.tx, t.ty + 13, 22, 9, '#e8b887', '#c28b5a', 1.4); gE(c, t.tx - 5, t.ty + 11, 9, 3, '#ffffff33');
+    gR(c, t.tx - 1, t.ty + 6, 2, 6, '#37b24d'); gC(c, t.tx, t.ty + 5, 3, ['#ff6b9d', '#ffd43b', '#74c0fc', '#da77f2'][t.i % 4]); gC(c, t.tx, t.ty + 5, 1, '#fff3');
+    gR(c, t.tx + 9, t.ty + 12, 5, 4, '#fff'); gR(c, t.tx + 9, t.ty + 12, 5, 1.4, '#e03131'); return;
+  }
   gE(c, t.tx, t.ty + 20, 27, 15, '#00000018');
   gR(c, t.tx - 3, t.ty + 16, 6, 10, '#8a5a2b');
   gE(c, t.tx, t.ty + 15, 28, 17, '#a9713f'); gE(c, t.tx, t.ty + 12, 28, 17, '#e8b887', '#c28b5a', 1.5); gE(c, t.tx - 6, t.ty + 8, 14, 7, '#ffffff33');
