@@ -588,6 +588,8 @@ function waiterTick(s, dt) {
 }
 /* Cleaner: collects dirty dishes from the tables, walks out the back door and empties them into the dustbin */
 const CLEANER_LVL = 6, CASHIER_LVL = 5, PACKER_LVL = 10;
+const ROLE_MAX = { packer: 2, cleaner: 2 };
+const roleFull = r => ROLE_MAX[r] !== undefined && S.staff.filter(x => x.role === r).length >= ROLE_MAX[r];
 const roleOpen = r => r === 'cashier' ? S.level >= CASHIER_LVL : r === 'packer' ? S.level >= PACKER_LVL : r === 'cleaner' ? S.level >= CLEANER_LVL : true;
 function cleanerTick(s, dt) {
   const w = runOf(s, { x: DOOR.x, y: 380, state: 'idle' });
@@ -1071,7 +1073,7 @@ function spend(c) { if (S.money < c) { toast('Not enough money 💸', 'bad'); re
 function genCands() {
   R.cands = [];
   for (let n = 0; n < 3; n++) R.cands.push((() => {
-    const role = pick(['waiter', 'waiter', 'chef', 'cashier', 'packer'].filter(roleOpen));
+    const role = pick(['waiter', 'waiter', 'chef', 'cashier', 'packer'].filter(r => roleOpen(r) && !roleFull(r)));
     const trait = pick(['fast', 'friendly', 'efficient', 'none', 'none']);
     const g = Math.random() < 0.5 ? 'f' : 'm';
     return { role, trait, g, name: freshName(g), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
@@ -1090,7 +1092,7 @@ const A = {
     if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad');
     if (spend(ROLES.cleaner.hire)) { const g = Math.random() < 0.5 ? 'f' : 'm'; const nm = freshName(g); S.staff.push({ id: S.nextId++, role: 'cleaner', name: nm, g, lvl: 1, trait: 'none', served: 0 }); toast(`🧹 ${nm} hired as Cleaner – waiters will now only take orders & serve food`, 'good'); }
   },
-  hire: i => { const c = R.cands[i]; if (!c) return; if (!roleOpen(c.role)) { genCands(); return toast('That role is not unlocked yet', 'bad'); } if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
+  hire: i => { const c = R.cands[i]; if (!c) return; if (!roleOpen(c.role) || roleFull(c.role)) { genCands(); return toast(roleFull(c.role) ? `You already have the maximum number of ${ROLES[c.role].name}s (${ROLE_MAX[c.role]})` : 'That role is not unlocked yet', 'bad'); } if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
   upTray: id => { const s = S.staff.find(x => x.id == id); if (s && (s.tray || 0) < 3 && spend(trayCost(s))) { s.tray = (s.tray || 0) + 1; toast(`🍽️ ${s.name} can now carry ${trayCap(s)} orders per trip`, 'good'); } },
   upStaff: id => { const s = S.staff.find(x => x.id == id); if (s && s.lvl < 8 && spend(upCost(s))) { s.lvl++; toast(`${s.name} is now level ${s.lvl}`, 'good'); } },
   fireMode: () => { R.ui.fire = !R.ui.fire; },
@@ -1208,6 +1210,7 @@ function pStaff() {
       <div style="display:flex;flex-direction:column;gap:4px">${s.lvl < 8 ? btn('⬆ ' + $$(upCost(s)), 'upStaff', s.id, upCost(s), 'sm') : '<span class="pill">MAX</span>'}${s.role === 'waiter' ? ((s.tray || 0) < 3 ? btn('🍽️ Tray ' + $$(trayCost(s)), 'upTray', s.id, trayCost(s), 'sm blue') : '<span class="pill">TRAY MAX</span>') : ''}</div></div>`;
   });
   const nCl = staffBy('cleaner').length;
+  const nPk = staffBy('packer').length;
   h += `<h3>🧹 Cleaning crew</h3><div class="card ${S.level < CLEANER_LVL ? 'lock' : ''}"><div class="ic">🧹</div><div class="tx"><b>Cleaner</b> <span class="pill">${nCl}/2</span>
     <small>${ROLES.cleaner.desc}</small><small>${S.level < CLEANER_LVL ? '🔒 Unlocks at level ' + CLEANER_LVL : 'Wage ' + $$(ROLES.cleaner.wage) + '/payday'}</small></div>
     ${S.level >= CLEANER_LVL && nCl < 2 ? btn('Hire ' + $$(ROLES.cleaner.hire), 'hireRole', 'cleaner', ROLES.cleaner.hire) : ''}</div>`;
