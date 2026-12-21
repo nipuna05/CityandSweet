@@ -1064,6 +1064,7 @@ function draw() {
   drawAmbient(tm);
   drawSunlight(tm);
   drawSkyTint();
+  drawLampGlow(tm);
   if (ctx.createRadialGradient) {                                          // soft vignette
     const g = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.45, W * 0.45, H * 0.5, W * 0.75);
     if (g && g.addColorStop) { g.addColorStop(0, 'rgba(60,20,40,0)'); g.addColorStop(1, 'rgba(60,20,40,0.22)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
@@ -1086,6 +1087,15 @@ function drawAmbient(tm) {
     const x = 690 + ((tm * (20 + i * 9) + i * 140) % 260) - 130 * 0, y = 60 + i * 150 + Math.sin(tm * 2 + i) * 8, w = Math.sin(tm * 11 + i) * 4;
     ctx.strokeStyle = '#4a3340'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 6, y - w); ctx.quadraticCurveTo(x - 2, y - 4 + w, x, y); ctx.quadraticCurveTo(x + 2, y - 4 + w, x + 6, y - w); ctx.stroke();
   }
+}
+function drawLampGlow(tm) {                                       // warm light pools once it gets dark
+  const a = skyTint()[3]; if (a < 0.08 || !ctx.createRadialGradient) return;
+  const k = Math.min(1, (a - 0.08) / 0.2), glow = (x, y, r, al) => { const g = ctx.createRadialGradient(x, y, 2, x, y, r); if (!g || !g.addColorStop) return; g.addColorStop(0, `rgba(255,226,140,${(al * k).toFixed(3)})`); g.addColorStop(1, 'rgba(255,226,140,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glow(542, 52, 46, 0.5); glow(409, 82, 52, 0.35); glow(168, 20, 40, 0.3);
+  if (tier().tables >= 6) [130, 255, 380, 505].forEach(x => glow(x, 158, 58, 0.42));
+  if (tier().tables >= 9) { glow(192, 220, 70, 0.4); glow(442, 220, 70, 0.4); }
+  glow(660, 140, 50, 0.25); ctx.restore();
 }
 function drawSunlight(tm) {                                       // light beams through the two windows (daytime only)
   const h = hourNow(); if (h < 7.5 || h >= 17.5) return;
