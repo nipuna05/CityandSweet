@@ -452,7 +452,7 @@ function staticStaffTick(s, dt) {
   const ms = Object.keys(MACH);
   const owned = ms.filter(m => S.mach[m]);
   const i = staffBy(s.role).indexOf(s);
-  if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + 32; w.y = 150; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
+  if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + (m === 'candy' ? 36 : 60) + Math.floor(i / owned.length) * 22; w.y = 96; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
   else {                                  // take-away crew behind the counter: cashier takes orders, packer checks & hands over
     const isP = s.role === 'packer', hasPacker = staffBy('packer').length > 0;
     w.x = (isP ? 628 : 598) - i * 26; w.y = 236;
@@ -776,7 +776,7 @@ function draw() {
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
   S.staff.forEach(s => { if (!s.run) return; const w = s.run; txt(s.name, w.x, w.y + 36, 10, '#6b4a5a');
-    if (w.state === 'taking') txt('📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
+    if (w.state === 'taking') txt(s.role === 'chef' ? '🍳' : '📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
   { const P = R.player; ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 33, 30, 13); txt('YOU', P.x, P.y + 39, 10, '#fff');
     if (P.trash) { emo('🍽️', P.x - 20, P.y - 20, 16); txt('×' + P.trash, P.x - 20, P.y - 8, 10, '#c92a2a'); }
     const tg = P.carry ? P.carry.cust : (R.custs.find(c => c.state === 'needOrder') || R.ready[0]);
