@@ -97,7 +97,8 @@ function save() { S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.st
 
 /* runtime-only state */
 const R = { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
-            cands: [], unpaid: 0, jid: 1, ui: { tab: 'shop', plot: null }, passiveAcc: 0 };
+            cands: [], unpaid: 0, jid: 1, ui: { tab: 'shop', plot: null }, passiveAcc: 0,
+            player: { x: 300, y: 175, tx: null, ty: null, carry: null, face: '🙋' } };
 const QX = 34, QY = 262;
 
 /* ---------------------------  DERIVED  --------------------------- */
@@ -305,7 +306,9 @@ const HOME = { x: 440, y: 168 };
 function waiterTick(s, dt) {
   const w = runOf(s, { x: HOME.x + rnd(-30, 30), y: HOME.y, state: 'idle' });
   const sp = 75 * (1 + 0.2 * (s.lvl - 1)) * S.pace * (s.trait === 'fast' ? 1.15 : 1) * (R.unpaid > 0 ? 0.7 : 1);
-  const bad = (w.cust && (!w.cust.alive)) || (w.job && !w.job.cust.alive);
+  const bad = (w.cust && (!w.cust.alive)) || (w.job && !w.job.cust.alive) ||
+    (w.cust && (w.state === 'toCust' || w.state === 'taking') && w.cust.state !== 'needOrder') ||
+    (w.cust && w.state === 'toTable' && w.cust.state !== 'waiting');
   if (bad) { w.state = 'idle'; w.cust = null; w.job = null; w.carry = null; }
   switch (w.state) {
     case 'idle': {
@@ -402,6 +405,28 @@ function updateEconomy(dt) {
   }
 }
 
+/* ---------------------------  PLAYER (you)  --------------------------- */
+const keys = {};
+function layoutReady() { R.ready.forEach((r, i) => { r.x = 470 + (i % 6) * 26; r.y = 112 + Math.floor(i / 6) * 22; }); }
+function updatePlayer(dt) {
+  const P = R.player, sp = 125;
+  const dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  if (dx || dy) { const l = Math.hypot(dx, dy); P.x += dx / l * sp * dt; P.y += dy / l * sp * dt; P.tx = null; }
+  else if (P.tx !== null && moveToward(P, P.tx, P.ty, sp, dt)) P.tx = null;
+  P.x = Math.max(14, Math.min(626, P.x)); P.y = Math.max(60, Math.min(392, P.y));
+  if (P.carry && !P.carry.cust.alive) P.carry = null;
+  if (!P.carry) {
+    const r = R.ready.find(q => Math.hypot(q.x - P.x, q.y - P.y) < 34);
+    if (r) { R.ready = R.ready.filter(q => q !== r); P.carry = r; layoutReady(); snd('pop'); }
+  }
+  if (P.carry) {
+    const c = P.carry.cust;
+    if (c.state === 'waiting' && Math.hypot(c.x - P.x, c.y - P.y) < 40) { deliver(c); P.carry = null; float(c.x, c.y - 34, '🏃 served'); snd('pop'); }
+  }
+  R.custs.forEach(c => { if (c.state === 'needOrder' && Math.hypot(c.x - P.x, c.y - P.y) < 40) { takeOrder(c); float(c.x, c.y - 34, '📝'); } });
+}
+
 /* ---------------------------  MAIN UPDATE  --------------------------- */
 function update(dt) {
   R.spawnT -= dt;
@@ -409,7 +434,7 @@ function update(dt) {
     const f = tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
     R.spawnT = rnd(3.5, 6) / f; spawnCustomer();
   }
-  updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateEconomy(dt);
+  updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateEconomy(dt);
   S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
   R.fx.forEach(f => { f.t += dt; f.y -= 22 * dt; }); R.fx = R.fx.filter(f => f.t < 1.4);
 }
@@ -459,6 +484,9 @@ function draw() {
   R.ready.forEach(r => emo(r.item.e, r.x, r.y, 22));
   // staff (non-waiters first)
   S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); if (w.carry) emo(w.carry.e, w.x + 14, w.y - 12, 16); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
+  // you
+  { const P = R.player; ctx.fillStyle = '#ff6b9d44'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 16, 7, 0, 0, 7); ctx.fill();
+    emo(P.face, P.x, P.y, 32); txt('YOU', P.x, P.y + 24, 10, '#d6336c'); if (P.carry) emo(P.carry.item.e, P.x + 16, P.y - 14, 20); }
   // customers
   R.custs.slice().sort((a, b) => a.y - b.y).forEach(c => {
     ctx.globalAlpha = c.state === 'leaving' ? 0.8 : 1;
@@ -486,13 +514,21 @@ function draw() {
 /* ---------------------------  INPUT  --------------------------- */
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
-  let best = null, bd = 40;
-  R.custs.forEach(c => { if (c.state !== 'needOrder') return; const d = Math.hypot(c.x - x, c.y - 20 - y); if (d < bd) { bd = d; best = { t: 'c', o: c }; } });
-  R.ready.forEach(it => { const d = Math.hypot(it.x - x, it.y - y); if (d < Math.min(bd, 24)) { bd = d; best = { t: 'r', o: it }; } });
-  if (best && best.t === 'c') { takeOrder(best.o); float(best.o.x, best.o.y - 30, '📝'); }
-  else if (best && best.t === 'r') { R.ready = R.ready.filter(q => q !== best.o); deliver(best.o.cust); float(best.o.cust.x, best.o.cust.y - 30, '🏃 served'); R.ready.forEach((q, i) => { q.x = 470 + (i % 6) * 26; q.y = 112 + Math.floor(i / 6) * 22; }); }
-  else if (S.bin.owned && Math.hypot(x - 585, y - 450) < 40) sellFert(Math.floor(S.bin.fert));
+  if (S.bin.owned && Math.hypot(x - 585, y - 450) < 40) { sellFert(Math.floor(S.bin.fert)); return; }
+  let tx = x, ty = y;
+  const c = R.custs.find(c => (c.state === 'needOrder' || c.state === 'waiting') && Math.hypot(c.x - x, c.y - 20 - y) < 36);
+  if (c) { tx = c.x; ty = c.y + 22; }
+  const it = R.ready.find(q => Math.hypot(q.x - x, q.y - y) < 24);
+  if (it) { tx = it.x; ty = it.y + 24; }
+  R.player.tx = Math.max(14, Math.min(626, tx)); R.player.ty = Math.max(60, Math.min(392, ty));
 });
+window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (k.startsWith('arrow')) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 /* ---------------------------  ACTIONS  --------------------------- */
 function spend(c) { if (S.money < c) { toast('Not enough money 💸', 'bad'); return false; } S.money -= c; return true; }
