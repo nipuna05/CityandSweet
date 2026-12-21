@@ -386,11 +386,13 @@ function drawShopBackdrop(c, T, tm) {
   gR(c, 58, 304, 330, 18, '#e8567a22'); gR(c, 58, 306, 330, 14, '#e8567a88'); gR(c, 58, 306, 330, 2, '#ffd43b'); gR(c, 58, 318, 330, 2, '#ffd43b');
   for (let i = 0; i < 28; i++) gR(c, 62 + i * 12, 311, 6, 3, '#ffffff66');
   for (let i = 0; i < 40; i++) { gL(c, 58, 304 + i * 0.45, 54, 304 + i * 0.45, '#ffd43b', 0.8); }
-  c.save(); c.translate(470, 0);
+  c.save(); c.translate(412, 0);
   gP(c, [[84, 366], [104, 366], [109, 396], [79, 396]], '#8a5a2b'); gP(c, [[86, 369], [102, 369], [106, 393], [82, 393]], '#2f4a3a'); gT(c, 'FRESH', 94, 376, 6.5, '#ffe8a3'); gT(c, 'TODAY!', 94, 385, 6.5, '#ffe8a3'); gC(c, 94, 391, 1.6, '#ff8fab');
   c.restore();
   // the cat's cushion by the door
   gE(c, 32, 388, 19, 8.4, '#00000020'); gE(c, 32, 384, 19, 8.4, '#e8567a', '#b83b5e', 1.2); gE(c, 32, 384.5, 14.4, 5.6, '#ffc9dc'); gC(c, 32, 384.4, 2.2, '#e8567a88'); [[-3.6, -3], [0, -4.6], [3.6, -3]].forEach(([dx, dy]) => gC(c, 32 + dx, 384 + dy, 0.9, '#e8567a88'));
+  // the dog's basket
+  gE(c, 574, 392, 22, 9, '#00000020'); gE(c, 574, 388, 22, 9.4, '#8a5a2b', '#5b3a1e', 1.4); gE(c, 574, 388.4, 17, 6.6, '#9fd3ff'); gE(c, 574, 388.8, 12, 4.2, '#c9e8ff'); gR(c, 566, 392, 16, 1.6, '#00000022'); [[-3.6, -2], [0, -3.4], [3.6, -2]].forEach(([dx, dy]) => gC(c, 574 + dx, 389 + dy, 0.9, '#74a9d6')); gC(c, 574, 389.6, 1.9, '#74a9d6');
   // plants
   drawPlantGfx(c, 24, 152, 1, tm); drawPlantGfx(c, 618, 152, 1, tm); drawPlantGfx(c, 618, 380, 0.9, tm); drawPlantGfx(c, 70, 384, 0.8, tm);
   // upper-tier flair: hanging lamps over every table column
@@ -428,6 +430,39 @@ function drawCatGfx(c, x, y, state, fc, ph, t, purr) {
     if (gr) { const lick = Math.sin(t * 9) * 1.6; gL(c, 9, -10, 11 + lick, -15, OR, 3); gC(c, 11 + lick, -16, 2, WH); }
     head(5.6, -20 + hb, !gr || Math.sin(t * 1.3) > 0.9);
     if (purr) { c.globalAlpha = 0.7; gT(c, '♥', 14 + Math.sin(t * 5) * 2, -30 - ((t * 14) % 10), 9, '#ff4d6d'); c.globalAlpha = 1; }
+  }
+  c.restore();
+}
+/* ---------- the pet dog (golden retriever) ---------- */
+function drawDogGfx(c, x, y, state, fc, ph, t, happy) {
+  c.save(); c.translate(x, y); c.scale(fc < 0 ? -1 : 1, 1);
+  const GD = '#e3a857', DK = '#b9792d', CR = '#fff1d0', NS = '#2b2230', PK = '#ff8fab';
+  const wag = (bx, by, fast) => { const a = Math.sin(t * (fast ? 16 : 8)) * (fast ? 6 : 3.6); c.strokeStyle = GD; c.lineWidth = 3.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(bx, by); c.quadraticCurveTo(bx - 7, by - 4, bx - 10 + a * 0.4, by - 11 + Math.abs(a) * 0.1); c.stroke(); c.strokeStyle = CR; c.lineWidth = 2; c.beginPath(); c.moveTo(bx - 8.2, by - 6.5); c.lineTo(bx - 10 + a * 0.4, by - 11 + Math.abs(a) * 0.1); c.stroke(); };
+  const head = (hx, hy, tongue, eyesOpen) => {
+    gE(c, hx, hy, 7, 5.8, GD, '#0002'); gE(c, hx + 6.4, hy + 1.8, 5.2, 3.5, CR, '#0002'); gC(c, hx + 10.8, hy + 0.8, 1.7, NS); gC(c, hx + 11.3, hy + 0.2, 0.5, '#fff');
+    gE(c, hx - 3.4, hy + 2.2, 3.1, 5.8, DK, '#0002'); gE(c, hx - 3.4, hy + 3, 2.1, 4.2, '#c98a3e');
+    if (eyesOpen) { gC(c, hx + 2.4, hy - 1.6, 1.3, NS); gC(c, hx + 2.8, hy - 2, 0.45, '#fff'); gL(c, hx + 0.6, hy - 3.8, hx + 4, hy - 3.4, DK, 0.9); } else gL(c, hx + 1, hy - 1.4, hx + 3.6, hy - 1.2, NS, 1);
+    if (tongue) { gP(c, [[hx + 7, hy + 4.4], [hx + 10, hy + 4.4], [hx + 8.6, hy + 8.6 + Math.sin(t * 9) * 0.8]], PK, '#c9506d'); }
+    gR(c, hx - 3.5, hy + 4.8, 9, 1.9, '#2f6fe4'); gC(c, hx + 2.4, hy + 8.2, 1.5, '#ffd43b', '#b8860b');                           // collar + tag
+  };
+  gE(c, 0, 1, state === 'sleep' ? 15 : 12.5, 3.6, '#00000026');
+  if (state === 'walk') {                                                         // trotting in profile
+    const s1 = Math.sin(ph * 1.5), s2 = -s1;
+    [[-9, s2, 0.8], [-6, s1, 0.8], [8, s1, 1], [11, s2, 1]].forEach(([lx, sw, sc], i) => { const lift = Math.max(0, Math.cos(ph * 1.5 + (sw === s1 ? 0 : Math.PI))) * 2.6; gL(c, lx, -9, lx + sw * 4.4, -1.4 - lift, sc < 1 ? DK : GD, 3); gE(c, lx + sw * 4.4 + 1, -0.8 - lift, 2.6, 1.4, CR); });
+    wag(-13, -15, false); gE(c, 0, -13 - Math.abs(Math.sin(ph * 1.5)) * 0.8, 14.6, 7.2, GD, '#0002'); gE(c, -3, -16, 9, 2.2, DK + '88'); gE(c, 8, -10, 6, 4.2, CR);
+    gL(c, 10, -16, 14, -21, GD, 5.5); head(16, -21, true, true);
+  } else if (state === 'sleep') {                                                 // lying down, head on paws
+    gE(c, 0, -5.4, 14, 5.8, GD, '#0002'); gE(c, -4, -8.4, 9, 2, DK + '88'); gE(c, 3, -3.4, 8, 3, CR);
+    c.strokeStyle = GD; c.lineWidth = 3.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-13, -4); c.quadraticCurveTo(-19, -3, -17, 2); c.stroke();
+    gE(c, 12.5, -1.4, 5.4, 2.4, DK); gE(c, 16, -1.2, 4.2, 2.2, CR);
+    head(14, -7.4, false, false); const b = Math.sin(t * 1.5) * 0.5; gE(c, 0, -10.6 + b, 11, 1.4, '#ffffff22');
+    c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 2); gT(c, 'z', 22 + Math.sin(t) * 2, -17 - ((t * 6) % 5), 8, '#6b4a5a'); gT(c, 'Z', 27, -24 - ((t * 5) % 6), 10, '#6b4a5a'); c.globalAlpha = 1;
+  } else {                                                                        // sitting, tail thumping
+    wag(-9, -3, happy);
+    gE(c, -3, -6.4, 8.4, 6.8, GD, '#0002'); gE(c, 4, -14, 6.2, 10.4, GD, '#0002'); gE(c, 6.6, -12, 3.6, 7.4, CR);
+    gL(c, 7.4, -12, 7.6, -1.4, GD, 3.2); gL(c, 10.6, -12, 10.8, -1.4, GD, 3.2); gE(c, 8.6, -0.8, 3.2, 1.5, CR); gE(c, 12, -0.8, 3.2, 1.5, CR); gE(c, -4, -1.2, 4.6, 1.8, DK);
+    head(8.8, -26, true, true);
+    if (happy) { c.globalAlpha = 0.7; gT(c, '♥', 19 + Math.sin(t * 5) * 2, -35 - ((t * 14) % 10), 9, '#ff4d6d'); c.globalAlpha = 1; }
   }
   c.restore();
 }

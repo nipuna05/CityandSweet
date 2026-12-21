@@ -161,7 +161,7 @@ function load() {
 function save() { S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
 
 /* runtime-only state */
-const R = { peds: [], pedT: 4, cat: { x: 34, y: 382, state: 'sleep', t: 6, ph: 0, fc: 1, petCd: 0, purr: 0, name: 'Mochi', after: 'sit' }, custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
+const R = { dog: { x: 574, y: 386, state: 'sleep', t: 9, ph: 0, fc: -1, petCd: 0, happy: 0, follow: 0, name: 'Biscuit', after: 'sit' }, peds: [], pedT: 4, cat: { x: 34, y: 382, state: 'sleep', t: 6, ph: 0, fc: 1, petCd: 0, purr: 0, name: 'Mochi', after: 'sit' }, custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
             cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], dirty: [], pt: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
             player: { x: 300, y: 150, tx: null, ty: null, carry: null, trash: 0, face: '🙋' } };
 const QX = 30, QY = 325;
@@ -183,7 +183,7 @@ function newShop() {
 }
 function resetRuntime() {
   S.staff.forEach(s => { if (s.run) s.run = null; });
-  Object.assign(R.cat, { x: 34, y: 382, state: 'sleep', t: 6, v: 0 }); R.peds = [];
+  Object.assign(R.cat, { x: 34, y: 382, state: 'sleep', t: 6, v: 0 }); Object.assign(R.dog, { x: 574, y: 386, state: 'sleep', t: 9, v: 0, follow: 0 }); R.peds = [];
   Object.assign(R, { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], tables: [], dirty: [], pt: [], spawnT: 3, carT: 8, truck: null, truckCd: 0, unpaid: 0, jid: 1, gid: 1, binT: 0 });
   Object.assign(R.player, { x: 300, y: 150, tx: null, ty: null, carry: null, trash: 0 });
   rebuildSeats(); genCands();
@@ -255,6 +255,28 @@ function updateCat(dt) {
       c.tx = bed ? 34 : a[0] + rnd(-14, 14); c.ty = bed ? 382 : a[1] + rnd(-6, 6); c.after = bed ? 'sleep' : 'sit'; c.state = 'walk';
     }
   }
+}
+function updateDog(dt) {
+  const d = R.dog, P = R.player; d.t -= dt; d.petCd = Math.max(0, d.petCd - dt); d.happy = Math.max(0, d.happy - dt);
+  if (d.follow > 0) {                                                             // trots after you for a while after being petted
+    d.follow -= dt; if (d.follow <= 0) { d.state = 'sit'; d.t = 4; d.v = 0; return; }
+    const tx = Math.max(16, Math.min(620, P.x - 30 * (P.fc || 1))), ty = Math.min(388, P.y + 6);
+    if (Math.hypot(tx - d.x, ty - d.y) > 12) { d.state = 'walk'; moveToward(d, tx, ty, 78, dt); } else { d.state = 'sit'; d.v = 0; }
+    return;
+  }
+  if (d.state === 'walk') {
+    if (moveToward(d, d.tx, d.ty, 54, dt)) { d.state = d.after; d.t = d.after === 'sleep' ? rnd(16, 32) : rnd(5, 10); d.v = 0; }
+  } else if (d.t <= 0) {
+    if (d.state === 'sleep') { d.state = 'sit'; d.t = rnd(3, 6); return; }
+    const bed = Math.random() < 0.35, a = pick(AISLES);
+    d.tx = bed ? 574 : a[0] + rnd(-16, 16); d.ty = bed ? 386 : a[1] + rnd(-6, 6); d.after = bed ? 'sleep' : 'sit'; d.state = 'walk';
+  }
+}
+function petDog() {
+  const d = R.dog; d.happy = 4;
+  if (d.state === 'sleep') { d.state = 'sit'; d.t = 4; d.v = 0; }
+  if (d.petCd > 0) { float(d.x, d.y - 40, '🐶 woof!', '#d6336c'); return; }
+  d.petCd = 15; d.follow = 22; gain(2, d.x, d.y - 24); burst('heart', d.x, d.y - 28, 4); snd('pop'); float(d.x, d.y - 48, `🐕 ${d.name} will follow you!`, '#d6336c');
 }
 function petCat() {
   const c = R.cat; c.purr = 3;
@@ -827,7 +849,7 @@ function separatePeople(dt) {
 
 /* ---------------------------  MAIN UPDATE  --------------------------- */
 function update(dt) {
-  updateClock(dt); updatePeds(dt); updateCat(dt);
+  updateClock(dt); updatePeds(dt); updateCat(dt); updateDog(dt);
   R.spawnT -= dt;
   if (R.spawnT <= 0 && !isOpen()) R.spawnT = 2;
   if (R.spawnT <= 0) {
@@ -974,6 +996,7 @@ function draw() {
     drawPerson(ctx, p.look, p.x, p.y, pk);
     if (p.kind === 'balloon') { const bx = p.x + p.dir * 9, by = p.y - 62 + Math.sin(tm * 2 + p.x) * 2; ctx.strokeStyle = '#555'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(p.x + p.dir * 8, p.y - 14); ctx.lineTo(bx, by + 8); ctx.stroke(); ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.ellipse(bx, by, 6, 7.4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffffff77'; ctx.beginPath(); ctx.ellipse(bx - 2, by - 2.6, 1.6, 2.4, 0, 0, TAU); ctx.fill(); }
   } }));
+  { const dg = R.dog; Dr.push({ y: dg.y + 1, f: () => { gTrack(dg); drawDogGfx(ctx, dg.x, dg.y, dg.state, dg.fc || 1, dg.ph, tm, dg.happy > 0 || dg.follow > 0); if (dg.happy > 0) txt(dg.name, dg.x, dg.y + 12, 8.5, '#d6336c'); } }); }
   { const cat = R.cat; Dr.push({ y: cat.y + 1, f: () => { gTrack(cat); drawCatGfx(ctx, cat.x, cat.y, cat.state, cat.fc || 1, cat.ph, tm, cat.purr > 0); if (cat.purr > 0) txt(cat.name, cat.x, cat.y + 12, 8.5, '#d6336c'); } }); }
   R.dirty.forEach(d => Dr.push({ y: d.seat.ty + 12.5, f: () => drawDirtyGfx(ctx, d.x, d.y, d.n, tm) }));
   R.custs.forEach(c => {
@@ -1103,6 +1126,7 @@ function drawSkyTint() {
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
   if (S.bin.owned && Math.hypot(x - BOOTH.x, y - BOOTH.y) < 44) { callTruck(false); return; }
+  if (Math.hypot(x - R.dog.x, y - (R.dog.y - 10)) < 26) { petDog(); return; }
   if (Math.hypot(x - R.cat.x, y - (R.cat.y - 8)) < 24) { petCat(); return; }
   let tx = x, ty = y;
   const c = R.custs.find(c => (c.state === 'needOrder' || c.state === 'waiting') && Math.hypot(c.x - x, c.y - 20 - y) < 36);
