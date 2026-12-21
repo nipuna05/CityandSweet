@@ -1354,8 +1354,8 @@ const A = {
   demolish: () => { const p = S.plots[R.ui.plot]; if (confirm('Demolish this building? (no refund)')) { p.b = null; p.lvl = 0; } },
   deco: id => { const d = DECOR.find(x => x.id === id); if ((S.deco[id] || 0) >= d.max) return; if (spend(Math.round(d.cost * Math.pow(1.25, S.deco[id] || 0)))) S.deco[id] = (S.deco[id] || 0) + 1; },
   visit: id => goTo(id),
-  collect: id => { const v = Math.round(vaultOf(id)); if (v < 1) return; S.vault[id] = 0; gain(v); snd('coin'); toast(`💰 Collected $${fmt(v)} from the ${CITIES.find(c => c.id === id).name} till`, 'good'); },
-  collectAll: () => { let t = 0; CITIES.forEach(c => { if (c.id !== 'home') { const v = Math.round(vaultOf(c.id)); if (v >= 1) { t += v; S.vault[c.id] = 0; } } }); if (t) { gain(t); snd('coin'); toast(`💰 Collected $${fmt(t)} from all branch tills`, 'good'); } },
+  collectTill: id => { const v = Math.round(vaultOf(id)); if (v < 1) return; S.vault[id] = 0; gain(v); snd('coin'); toast(`💰 Collected $${fmt(v)} from the ${CITIES.find(c => c.id === id).name} till`, 'good'); },
+  collectTills: () => { let t = 0; CITIES.forEach(c => { if (c.id !== 'home') { const v = Math.round(vaultOf(c.id)); if (v >= 1) { t += v; S.vault[c.id] = 0; } } }); if (t) { gain(t); snd('coin'); toast(`💰 Collected $${fmt(t)} from all branch tills`, 'good'); } },
   goHome: () => goTo('home'),
   city: id => { const c = CITIES.find(x => x.id === id); if (!S.cities[id]) { if (S.level < c.lvl) return; if (spend(c.cost)) { S.cities[id] = 1; toast(`🌍 Opened a shop in ${c.name}!`, 'lv'); } } else if (S.cities[id] < 5 && spend(Math.round(c.cost * 0.6 * Math.pow(1.8, S.cities[id])))) S.cities[id]++; },
 };
@@ -1406,7 +1406,7 @@ const $$ = n => '$' + fmt(n);
 function pShop() {
   let h = `<h3>🏗️ ${S.at === 'home' ? 'Your Shop' : cityNow().flag + ' ' + cityNow().name + ' shop'}</h3>`;
   const n = TIERS[S.tier];
-  if (S.at !== 'home' && vaultOf(S.at) >= 1) h += `<div class="card"><div class="ic">💰</div><div class="tx"><b>Till: $${fmt(Math.round(vaultOf(S.at)))}</b><small>Takings stored while you were away – add them to your total.</small></div>${btn('Collect', 'collect', S.at, undefined, 'sm')}</div>`;
+  if (S.at !== 'home' && vaultOf(S.at) >= 1) h += `<div class="card"><div class="ic">💰</div><div class="tx"><b>Till: $${fmt(Math.round(vaultOf(S.at)))}</b><small>Takings stored while you were away – add them to your total.</small></div>${btn('Collect', 'collectTill', S.at, undefined, 'sm')}</div>`;
   h += `<div class="card"><div class="ic">${tier().sign}</div><div class="tx"><b>${tier().name}</b>
     <small>Tables ${S.tables}/${tier().tables} (${S.tables * 4 + S.lounge.length * 2 + S.terrace * 6} seats) · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
     ${btn('+ Table ' + $$(Math.round(60 * Math.pow(1.6, S.tables))), 'buyTable', undefined, Math.round(60 * Math.pow(1.6, S.tables)), S.tables >= tier().tables ? 'ghost' : '')}</div>`;
@@ -1487,7 +1487,7 @@ function pCity() {
   if (S.level < 5) return h + `<div class="card lock"><div class="ic">🔒</div><div class="tx">Reach <b>level 5</b> to buy land near your shop and build food-related buildings. (You are level ${S.level})</div></div>` + pDeco();
   const cost = Math.round(400 * Math.pow(1.5, S.plots.filter(x => x.own).length));
   const nb = S.plots.filter(p => p.b).length;
-  h += `<small>Next space costs ${$$(cost)} · buildings make <b>${$$(Math.round(plotsInc() * 10) / 10)}/s</b> + goods (collect them by hand) · branches earn ${$$(Math.round(passiveInc() * 10) / 10)}/s automatically</small>`;
+  h += `<small>Next space costs ${$$(cost)} · buildings make <b>${$$(Math.round(plotsInc() * 10) / 10)}/s</b> + goods (collect them by hand) · branch shops earn ${$$(Math.round(passiveInc() * 10) / 10)}/s while open into their tills (Map tab → Collect)</small>`;
   if (nb) h += `<div class="card"><div class="ic">📦</div><div class="tx"><b>Ready to collect: ${$$(Math.floor(readyCash()))}</b><small>${S.plots.filter(p => p.b).map(p => (MAKES[p.b] === 'fert' ? '♻️' : GOODS[MAKES[p.b]].e) + Math.floor(p.stock || 0)).join(' ')} · goods go to the shop pantry</small></div>${btn('Collect all', 'collectAll', undefined, undefined, 'sm')}</div>`;
   h += `<div class="grid" style="margin-top:6px">`;
   S.plots.forEach((p, i) => { h += `<div class="plot ${p.own ? 'own' : ''} ${R.ui.plot === i ? 'sel' : ''}" data-a="plot" data-k="${i}">${p.b ? `<span class="e">${BUILD[p.b].e}</span>L${p.lvl}${(p.cash || 0) >= 5 || (p.stock || 0) >= 1 ? '<span class="dot">●</span>' : ''}` : p.own ? '<span class="e">🟩</span>Empty' : '<span class="e">➕</span>' + $$(cost)}</div>`; });
@@ -1516,14 +1516,14 @@ function pDeco() {
 }
 function pMap() {
   let h = `<h3>🗺️ World Map</h3><small>Open a branch, then <b>visit</b> it and run it yourself: every city has its own tables, machines, staff and clock, and pays higher prices. Each branch opens and closes by itself (<b>06:00–22:00</b>, until <b>24:00</b> if it has take-away or drive-in) and keeps its takings in a till – even while the game is closed. Press <b>Collect</b> to add them to your total (a till holds ${VAULT_HOURS} hours of sales).</small>`;
-  if (vaultTotal() >= 1) h += `<div class="card"><div class="ic">💰</div><div class="tx"><b>All tills: $${fmt(Math.round(vaultTotal()))}</b><small>Waiting to be collected from your branches.</small></div>${btn('Collect all', 'collectAll', undefined, undefined, 'sm')}</div>`;
+  if (vaultTotal() >= 1) h += `<div class="card"><div class="ic">💰</div><div class="tx"><b>All tills: $${fmt(Math.round(vaultTotal()))}</b><small>Waiting to be collected from your branches.</small></div>${btn('Collect all', 'collectTills', undefined, undefined, 'sm')}</div>`;
   CITIES.forEach(c => {
     const l = S.cities[c.id], here = S.at === c.id, price = CITY_THEME[c.id].price;
     if (c.id === 'home') { h += `<div class="card"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b><small>Your flagship city · prices ×${price}</small></div>${here ? '<span class="pill">YOU ARE HERE</span>' : btn('Go home', 'goHome', undefined, undefined, 'sm')}</div>`; return; }
     const up = Math.round(c.cost * 0.6 * Math.pow(1.8, l || 1));
     const su = CITY_SETUP[c.id], sp = CITY_MENU(c.id).map(i => i.e + ' ' + i.name).join(' · ');
     h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>🏪 Opens as ${su ? su.motto : 'a branch'} · 🍴 Local specials: ${sp}</small><small>${l ? 'Manager L' + l + ' · earns ' + $$(c.inc * l) + '/s while open' : 'Needs level ' + c.lvl + ' · away income ' + $$(c.inc) + '/s'} · prices ×${price}</small>${l ? (here ? '' : `<small>${branchOpenAt(c.id, new Date()) ? '🟢 Open now – closes ' + branchClose(c.id) + ':00' : '🌙 Closed – opens 06:00'} · 💰 till $${fmt(Math.round(vaultOf(c.id)))}</small>`) : ''}</div>
-      <div style="display:flex;flex-direction:column;gap:4px">${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : (here ? '<span class="pill">YOU ARE HERE</span>' : btn('✈ Visit shop', 'visit', c.id, undefined, 'sm') + (vaultOf(c.id) >= 1 ? btn('💰 Collect', 'collect', c.id, undefined, 'sm') : '')) + (l < 5 ? btn('⬆ Manager ' + $$(up), 'city', c.id, up, 'sm blue') : '<span class="pill">MAX</span>')}</div></div>`;
+      <div style="display:flex;flex-direction:column;gap:4px">${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : (here ? '<span class="pill">YOU ARE HERE</span>' : btn('✈ Visit shop', 'visit', c.id, undefined, 'sm') + (vaultOf(c.id) >= 1 ? btn('💰 Collect', 'collectTill', c.id, undefined, 'sm') : '')) + (l < 5 ? btn('⬆ Manager ' + $$(up), 'city', c.id, up, 'sm blue') : '<span class="pill">MAX</span>')}</div></div>`;
   });
   return h;
 }
