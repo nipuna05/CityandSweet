@@ -36,7 +36,7 @@ const TIERS = [
   { name: 'Palace Parlor',cost: 40000, lvl: 15, tables: 12, price: 1.60, rate: 1.75, pat: 1.45, staff: 12, wall: '#e8d4ff', sign: '🏰' },
 ];
 const ROLES = {
-  waiter:  { name: 'Waiter',  e: '🤵', hire: 80,  wage: 6,  desc: 'Takes orders & serves tables' },
+  waiter:  { name: 'Waiter',  e: '🤵', hire: 80,  wage: 6,  desc: 'Takes orders & serves tables (upgrade the tray to handle several at once)' },
   chef:    { name: 'Chef',    e: '👨‍🍳', hire: 200, wage: 10, desc: 'Machines work faster (+12%/lvl)' },
   cashier: { name: 'Cashier', e: '💁', hire: 150, wage: 8,  desc: 'Bigger tips (+5%/lvl)' },
 };
@@ -335,15 +335,21 @@ function finishJob(j) {
 /* ---------------------------  WAITERS  --------------------------- */
 function runOf(s, init) { if (!s.run) Object.defineProperty(s, 'run', { value: init, enumerable: false, writable: true }); return s.run; }
 const HOME = { x: 440, y: 168 };
+const trayCap = s => 1 + (s.tray || 0);
+const trayCost = s => Math.round(150 * Math.pow(2, s.tray || 0));
 function waiterTick(s, dt) {
   const w = runOf(s, { x: HOME.x + rnd(-30, 30), y: HOME.y, state: 'idle' });
+  if (!w.load) w.load = [];
+  const cap = trayCap(s);
   const sp = 75 * (1 + 0.2 * (s.lvl - 1)) * S.pace * (s.trait === 'fast' ? 1.15 : 1) * (R.unpaid > 0 ? 0.7 : 1);
-  const bad = (w.cust && (!w.cust.alive)) || (w.job && !w.job.cust.alive) ||
-    (w.cust && (w.state === 'toCust' || w.state === 'taking') && w.cust.state !== 'needOrder') ||
-    (w.cust && w.state === 'toTable' && w.cust.state !== 'waiting');
-  if (bad) { w.state = 'idle'; w.cust = null; w.job = null; w.carry = null; }
+  // clean up anything that changed while walking (customer left, or you already served/took it)
+  w.load = w.load.filter(r => r.cust.alive && r.cust.state === 'waiting');
+  if (w.cust && (w.state === 'toCust') && (!w.cust.alive || w.cust.state !== 'needOrder')) { w.cust = null; w.state = 'idle'; }
+  if (w.job && (!R.ready.includes(w.job) || !w.job.cust.alive)) { w.job = null; if (w.state === 'toPass') w.state = 'idle'; }
+  if (w.state === 'toTable' && !w.load.length) w.state = 'idle';
   switch (w.state) {
     case 'idle': {
+      if (w.load.length) { w.state = 'toTable'; break; }
       const r = R.ready.find(r => !r.claimed);
       if (r) { r.claimed = s; w.job = r; w.state = 'toPass'; break; }
       const c = R.custs.find(c => c.state === 'needOrder' && !c.claimed);
@@ -351,17 +357,34 @@ function waiterTick(s, dt) {
       moveToward(w, HOME.x + (s.id % 5) * 22 - 40, HOME.y, sp, dt); break;
     }
     case 'toPass':
-      if (!R.ready.includes(w.job)) { w.state = 'idle'; w.job = null; break; }
       if (moveToward(w, w.job.x, w.job.y + 24, sp, dt)) {
-        R.ready = R.ready.filter(r => r !== w.job); w.carry = w.job.item; w.cust = w.job.cust; w.job = null; w.state = 'toTable';
-        R.ready.forEach((r, i) => { r.x = 470 + (i % 6) * 26; r.y = 112 + Math.floor(i / 6) * 22; });
+        // grab several finished items in one trip (closest to the first customer first)
+        const first = w.job, fc = first.cust;
+        const pool = R.ready.filter(r => r === first || !r.claimed).sort((x, y) =>
+          (x === first ? -1e9 : Math.hypot(x.cust.x - fc.x, x.cust.y - fc.y)) - (y === first ? -1e9 : Math.hypot(y.cust.x - fc.x, y.cust.y - fc.y)));
+        w.load = pool.slice(0, cap);
+        R.ready = R.ready.filter(r => !w.load.includes(r)); layoutReady();
+        w.job = null; w.state = 'toTable';
       } break;
-    case 'toTable':
-      if (moveToward(w, w.cust.x, w.cust.y - 30, sp, dt)) { deliver(w.cust); s.served++; w.carry = null; w.cust = null; w.state = 'idle'; } break;
+    case 'toTable': {
+      w.load.filter(r => Math.hypot(r.cust.x - w.x, r.cust.y - 30 - w.y) < 14 || Math.hypot(r.cust.x - w.x, r.cust.y - w.y) < 44)
+        .forEach(r => { deliver(r.cust); s.served++; });
+      w.load = w.load.filter(r => r.cust.state === 'waiting');
+      if (!w.load.length) { w.state = 'idle'; break; }
+      const t = w.load.map(r => r.cust).sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0];
+      moveToward(w, t.x, t.y - 30, sp, dt); break;
+    }
     case 'toCust':
-      if (moveToward(w, w.cust.x, w.cust.y - 30, sp, dt)) { w.state = 'taking'; w.t = 0.7 / S.pace; } break;
+      if (moveToward(w, w.cust.x, w.cust.y - 30, sp, dt)) {
+        // take orders from several nearby guests at once
+        const near = R.custs.filter(c => c !== w.cust && c.state === 'needOrder' && (!c.claimed || c.claimed === s) && Math.hypot(c.x - w.cust.x, c.y - w.cust.y) < 95)
+          .sort((a, b) => Math.hypot(a.x - w.cust.x, a.y - w.cust.y) - Math.hypot(b.x - w.cust.x, b.y - w.cust.y)).slice(0, cap - 1);
+        w.batch = [w.cust, ...near]; near.forEach(c => { c.claimed = s; });
+        w.state = 'taking'; w.t = (0.7 + 0.3 * near.length) / S.pace;
+      } break;
     case 'taking':
-      w.t -= dt; if (w.t <= 0) { takeOrder(w.cust); w.cust = null; w.state = 'idle'; } break;
+      w.t -= dt;
+      if (w.t <= 0) { (w.batch || []).forEach(c => takeOrder(c)); w.batch = []; w.cust = null; w.state = 'idle'; } break;
   }
 }
 function staticStaffTick(s, dt) {
@@ -543,7 +566,7 @@ function draw() {
   // ready items
   R.ready.forEach(r => drawItem(r.item, r.x, r.y, 26));
   // staff (non-waiters first)
-  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); if (w.carry) drawItem(w.carry, w.x + 16, w.y - 12, 18); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
+  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 16 + i * 12, w.y - 12 - i * 4, 18)); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
   // you
   { const P = R.player, pu = 1 + Math.sin(tm * 5) * 0.12;
     ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 20 * pu, 9 * pu, 0, 0, 7); ctx.stroke();
@@ -619,6 +642,7 @@ const A = {
   buyTable: () => { if (S.tables >= tier().tables) return toast('Upgrade the shop for more space first', 'bad'); if (spend(60 * Math.pow(1.6, S.tables))) { S.tables++; rebuildSeats(); } },
   upTier: () => { const n = TIERS[S.tier]; if (!n) return; if (S.level < n.lvl) return toast('Reach level ' + n.lvl, 'bad'); if (spend(n.cost)) { S.tier++; toast(`🏗️ Shop upgraded to ${n.name}!`, 'lv'); } },
   hire: i => { const c = R.cands[i]; if (!c) return; if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${ROLES[c.role].name}`, 'good'); } },
+  upTray: id => { const s = S.staff.find(x => x.id == id); if (s && (s.tray || 0) < 3 && spend(trayCost(s))) { s.tray = (s.tray || 0) + 1; toast(`🍽️ ${s.name} can now carry ${trayCap(s)} orders per trip`, 'good'); } },
   upStaff: id => { const s = S.staff.find(x => x.id == id); if (s && s.lvl < 8 && spend(upCost(s))) { s.lvl++; toast(`${s.name} is now level ${s.lvl}`, 'good'); } },
   fire: id => { const s = S.staff.find(x => x.id == id); if (s && confirm(`Fire ${s.name}?`)) { S.staff = S.staff.filter(x => x !== s); } },
   refresh: () => { if (spend(15)) genCands(); },
@@ -702,8 +726,8 @@ function pStaff() {
   S.staff.forEach(s => {
     h += `<div class="card"><div class="ic">${ROLES[s.role].e}</div><div class="tx"><b>${s.name}</b> · ${ROLES[s.role].name} L${s.lvl}
       <small>${ROLES[s.role].desc}${s.trait !== 'none' ? ' · ' + TRAITS[s.trait].name + ' (' + TRAITS[s.trait].d + ')' : ''}</small>
-      <small>Wage ${$$(wage(s))}/payday · served ${s.served}</small></div>
-      <div style="display:flex;flex-direction:column;gap:4px">${s.lvl < 8 ? btn('⬆ ' + $$(upCost(s)), 'upStaff', s.id, upCost(s), 'sm') : '<span class="pill">MAX</span>'}${btn('Fire', 'fire', s.id, undefined, 'sm red')}</div></div>`;
+      <small>Wage ${$$(wage(s))}/payday · served ${s.served}</small>${s.role === 'waiter' ? `<small>🍽️ Tray: takes &amp; carries <b>${trayCap(s)}</b> order(s) per trip</small>` : ''}</div>
+      <div style="display:flex;flex-direction:column;gap:4px">${s.lvl < 8 ? btn('⬆ ' + $$(upCost(s)), 'upStaff', s.id, upCost(s), 'sm') : '<span class="pill">MAX</span>'}${s.role === 'waiter' ? ((s.tray || 0) < 3 ? btn('🍽️ Tray ' + $$(trayCost(s)), 'upTray', s.id, trayCost(s), 'sm blue') : '<span class="pill">TRAY MAX</span>') : ''}${btn('Fire', 'fire', s.id, undefined, 'sm red')}</div></div>`;
   });
   h += `<h3>🧾 Candidates ${btn('🔄 $15', 'refresh', undefined, 15, 'sm ghost')}</h3>`;
   R.cands.forEach((c, i) => { h += `<div class="card"><div class="ic">${ROLES[c.role].e}</div><div class="tx"><b>${c.name}</b> · ${ROLES[c.role].name}<small>${ROLES[c.role].desc}</small><small>${c.trait !== 'none' ? TRAITS[c.trait].name + ' – ' + TRAITS[c.trait].d : 'Steady worker'}</small></div>${btn('Hire ' + $$(c.cost), 'hire', i, c.cost)}</div>`; });
