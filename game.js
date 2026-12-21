@@ -923,21 +923,21 @@ function draw() {
       const sit = !!c.seat && ['needOrder', 'waiting', 'eating'].includes(c.state), r = c.pat / c.maxPat;
       c.sk = (c.sk || 0) + ((sit ? 1 : 0) - (c.sk || 0)) * 0.22;
       const mood = c.state === 'leaving' ? (c.angry ? 'angry' : 'happy') : c.state === 'eating' ? 'happy' : r < 0.3 ? 'sad' : 'ok';
-      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, ph: c.ph, face: c.fc || 1, back: c.bk && !sit, sit, sitK: c.sk, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
+      drawPerson(ctx, c.look, c.x, c.y, { moving: c.moving && !sit, side: c.sd, ph: c.ph, face: c.fc || 1, back: c.bk && !sit, sit, sitK: c.sk, mood, eat: c.state === 'eating', carry: !!c.bag, t: tm });
       if (c.bag) { ctx.fillStyle = '#ff6b9d'; ctx.fillRect(c.x + 8, c.y + 6, 9, 11); ctx.fillStyle = '#fff'; ctx.fillRect(c.x + 10, c.y + 9, 5, 3); ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x + 12.5, c.y + 6, 3, Math.PI, 0); ctx.stroke(); }
     } });
   });
   S.staff.forEach(s => { if (!s.run) return; const w = s.run;
     Dr.push({ y: w.y, f: () => {
       gTrack(w);
-      drawStaffOn(ctx, s, w.x, w.y, 0.95, { moving: w.moving, ph: w.ph, face: w.fc || 1, back: w.bk, carry: (w.load && w.load.length > 0) || !!w.trash, t: tm });
+      drawStaffOn(ctx, s, w.x, w.y, 0.95, { moving: w.moving, side: w.sd, ph: w.ph, face: w.fc || 1, back: w.bk, carry: (w.load && w.load.length > 0) || !!w.trash, t: tm });
       (w.load || []).forEach((r, i) => drawItem(r.item, w.x + 4 + i * 9, w.y + 4 - i * 3, 13));
     } }); });
   { const P = R.player;
     Dr.push({ y: P.y, f: () => {
       gTrack(P); const pu = 1 + Math.sin(tm * 5) * 0.12;
       ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 25, 19 * pu, 7 * pu, 0, 0, 7); ctx.stroke();
-      drawPerson(ctx, PLAYER_LOOK, P.x, P.y, { uni: 'player', moving: P.moving, ph: P.ph, face: P.fc || 1, back: P.bk, carry: !!P.carry || P.trash > 0, t: tm, mood: 'happy' });
+      drawPerson(ctx, PLAYER_LOOK, P.x, P.y, { uni: 'player', moving: P.moving, side: P.sd, ph: P.ph, face: P.fc || 1, back: P.bk, carry: !!P.carry || P.trash > 0, t: tm, mood: 'happy' });
       if (P.carry) drawItem(P.carry.item, P.x + 4, P.y + 3, 15);
     } }); }
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
@@ -977,6 +977,7 @@ function draw() {
     } else if (T2.state === 'arrive') txt('Fertilizer buyer', T2.x, T2.y - 54, 10, '#fff');
   }
   drawParticles(tm);
+  drawAmbient(tm);
   drawSkyTint();
   if (ctx.createRadialGradient) {                                          // soft vignette
     const g = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.45, W * 0.45, H * 0.5, W * 0.75);
@@ -985,6 +986,22 @@ function draw() {
   R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 11, f.col); ctx.globalAlpha = 1; });
 }
 
+/* life in the scene: butterflies over the garden, drifting cloud shadows, birds */
+function drawAmbient(tm) {
+  const h = hourNow(), day = h >= 6.5 && h < 18.5 && isOpen() || (!isOpen() && h < 18);
+  if (!day) return;
+  ctx.fillStyle = 'rgba(40,50,90,0.045)';
+  for (let i = 0; i < 2; i++) { const x = ((tm * (9 + i * 4) + i * 420) % 1100) - 160; ctx.beginPath(); ctx.ellipse(x, 150 + i * 190, 130, 46, 0, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < 3; i++) {                                                    // butterflies
+    const x = 40 + ((tm * (12 + i * 5) + i * 230) % 590), y = 438 + Math.sin(tm * 1.7 + i * 2) * 16 + i * 9, fl = Math.abs(Math.sin(tm * 14 + i)) , col = ['#ff8fab', '#ffd43b', '#74c0fc'][i];
+    ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x - 2.4, y, 2.6 * (0.35 + fl), 3.2, -0.4, 0, TAU); ctx.ellipse(x + 2.4, y, 2.6 * (0.35 + fl), 3.2, 0.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#4a3340'; ctx.fillRect(x - 0.5, y - 2.5, 1, 5);
+  }
+  for (let i = 0; i < 2; i++) {                                                    // birds crossing the street side
+    const x = 690 + ((tm * (20 + i * 9) + i * 140) % 260) - 130 * 0, y = 60 + i * 150 + Math.sin(tm * 2 + i) * 8, w = Math.sin(tm * 11 + i) * 4;
+    ctx.strokeStyle = '#4a3340'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x - 6, y - w); ctx.quadraticCurveTo(x - 2, y - 4 + w, x, y); ctx.quadraticCurveTo(x + 2, y - 4 + w, x + 6, y - w); ctx.stroke();
+  }
+}
 /* wall clock + day/night tint */
 function drawWallClock(x, y, r, tm) {
   ctx.fillStyle = '#5b3a1e'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 7); ctx.fill();
