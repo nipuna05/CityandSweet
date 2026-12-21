@@ -1557,6 +1557,13 @@ function hud() {
   if (away > 60) S.plots.forEach(p => accrue(p, away * 0.5));
   const awayLong = Math.min((Date.now() - S.t) / 1000, 48 * 3600);
   if (awayLong > 60) { const v = accrueAway(awayLong); if (v > 1) toast(`🌙 Welcome back! Your branch shops kept their opening hours and stored $${fmt(Math.round(v))} in their tills – open the 🗺️ Map tab and press Collect.`, 'good'); }
+  try {                                                                   // stale-page check: if a newer build is online, reload once to get it
+    const mine = (document.querySelector('meta[name="build"]') || {}).content;
+    if (mine && location.protocol.startsWith('http')) fetch('index.html?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => {
+      const m = t.match(/name="build" content="([^"]+)"/);
+      if (m && m[1] !== mine && !sessionStorage.getItem('cs_reloaded')) { sessionStorage.setItem('cs_reloaded', '1'); toast('🔄 New version found – updating…', 'good'); setTimeout(() => location.reload(), 900); }
+    }).catch(() => {});
+  } catch (e) { /* ignore */ }
   render(true); syncBtns();
   let last = performance.now(), rt = 0, st = 0, gt = 0;
   function frame(now) {
