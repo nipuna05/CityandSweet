@@ -96,7 +96,7 @@ function freshState() {
     money: 120, xp: 0, level: 1, rating: 4.0, earned: 0, served: 0,
     tier: 1, tables: 2,
     mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 },
-    clock: 6 * 60 + 30, day: 1,
+    clock: 6 * 60, day: 1, open: false,
     staff: [{ id: 1, role: 'waiter', name: 'Mia', g: 'f', lvl: 1, trait: 'none', served: 0 }],
     nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 },
@@ -108,7 +108,7 @@ function freshState() {
   };
 }
 let S = load();
-S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); if (typeof S.clock !== 'number') S.clock = 390; if (!S.day) S.day = 1;
+S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); if (typeof S.clock !== 'number' || S.clock < 360 || S.clock >= 1320) S.clock = 360; if (!S.day) S.day = 1; S.open = false;   // the player opens the shop each day
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -148,7 +148,7 @@ const machUpCost = (k, l) => Math.round((MACH[k].cost || 80) * Math.pow(1.8, l))
 const unlockedItems = () => ITEMS.filter(i => S.level >= i.lvl && S.mach[i.m] > 0);
 /* ---- clock: 1 game hour ≈ 25 s while open; the night is fast-forwarded ---- */
 const hourNow = () => S.clock / 60;
-const isOpen = () => hourNow() >= OPEN_H && hourNow() < CLOSE_H;
+const isOpen = () => !!S.open;
 const periodNow = () => { const h = hourNow(); return h < 11 ? 0 : h < 16 ? 1 : 2; };
 const fmtClock = () => { const m = Math.floor(S.clock) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 const rushNow = () => { const h = hourNow(); return h < 7 ? 0.7 : h < 10 ? 1.2 : h < 12 ? 0.9 : h < 14.5 ? 1.45 : h < 17 ? 0.9 : h < 20 ? 1.35 : 0.8; };
@@ -157,13 +157,21 @@ function pickItem(list) {                                   // weighted by what 
   list = list || unlockedItems(); const tot = list.reduce((a, i) => a + tod(i), 0); let r = Math.random() * tot;
   for (const i of list) { r -= tod(i); if (r <= 0) return i; } return list[list.length - 1];
 }
-function updateClock(dt) {
-  const was = isOpen();
-  S.clock += dt * (was ? 2.4 : 14);
-  if (S.clock >= 1440) { S.clock -= 1440; S.day++; }
-  const now = isOpen();
-  if (was && !now) { R.custs.filter(c => c.state === 'queue').forEach(c => leave(c, false)); toast(`🌙 The shop is closed for the night – it opens again at ${String(OPEN_H).padStart(2, '0')}:00`, 'good'); }
-  if (!was && now) toast(`🌅 Good morning! Day ${S.day} – the shop is open. Fresh ${PERIODS[0].n.toLowerCase()} menu!`, 'good');
+function updateClock(dt) {                                  // the clock only runs while the shop is open
+  if (!S.open) return;
+  S.clock += dt * 2.4;
+  if (S.clock >= CLOSE_H * 60) endDay(true);
+}
+function endDay(auto) {
+  const earned = Math.round(S.earned - (R.dayEarn0 || 0)), served = S.served - (R.dayServed0 || 0), d = S.day;
+  S.open = false; S.clock = OPEN_H * 60; S.day++;
+  R.custs.filter(c => c.state === 'queue').forEach(c => leave(c, false));
+  toast(`🌙 Day ${d} ${auto ? 'finished' : 'closed early'}: served ${served}, earned $${earned}. Press “Open shop” to start day ${S.day}.`, 'good');
+}
+function openShop() {
+  if (S.open) return;
+  S.open = true; R.dayEarn0 = S.earned; R.dayServed0 = S.served; R.spawnT = 0.5;
+  toast(`🌅 Day ${S.day} – shop open! The clock starts at ${fmtClock()}. Fresh ${PERIODS[0].n.toLowerCase()} menu!`, 'good');
 }
 const priceOf = it => it.price * tier().price * perk(it.cat) * (1 + tipBonus());
 const passiveInc = () => S.plots.reduce((a, p) => a + (p.b ? BUILD[p.b].inc * (1 + 0.6 * (p.lvl - 1)) : 0), 0) +
@@ -638,7 +646,7 @@ function updateEconomy(dt) {
   R.passiveAcc += passiveInc() * dt;
   if (R.passiveAcc >= 1) { const n = Math.floor(R.passiveAcc); R.passiveAcc -= n; gain(n); }
   if (R.unpaid > 0) R.unpaid -= dt;
-  R.payT -= dt;
+  if (S.open) R.payT -= dt;                                  // wages are only counted on open days
   if (R.payT <= 0) {
     R.payT = 60; const w = wageTotal();
     if (w > 0) {
@@ -938,7 +946,7 @@ function drawSkyTint() {
   if (a > 0.005) { ctx.fillStyle = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   if (!isOpen()) {                                               // hanging CLOSED sign at the front door
     ctx.fillStyle = '#5b3a1e'; ctx.fillRect(DOOR.x - 40, 414, 80, 32); ctx.fillStyle = '#fff3d6'; ctx.fillRect(DOOR.x - 37, 417, 74, 26);
-    txt('🌙 CLOSED', DOOR.x, 425, 11, '#c92a2a'); txt('opens ' + String(OPEN_H).padStart(2, '0') + ':00', DOOR.x, 437, 8.5, '#6b4a5a');
+    txt('🌙 CLOSED', DOOR.x, 425, 11, '#c92a2a'); txt('press OPEN', DOOR.x, 437, 8.5, '#6b4a5a');
   }
 }
 
@@ -983,6 +991,7 @@ const A = {
   buyMach: k => { if (S.level < MACH[k].unlock) return; if (spend(MACH[k].cost)) { S.mach[k] = 1; toast(`${MACH[k].name} installed!`, 'good'); } },
   buyTable: () => { if (S.tables >= tier().tables) return toast('Upgrade the shop for more space first', 'bad'); if (spend(60 * Math.pow(1.6, S.tables))) { S.tables++; rebuildSeats(); } },
   upTier: () => { const n = TIERS[S.tier]; if (!n) return; if (S.level < n.lvl) return toast('Reach level ' + n.lvl, 'bad'); if (spend(n.cost)) { S.tier++; toast(`🏗️ Shop upgraded to ${n.name}!`, 'lv'); } },
+  toggleShop: () => { if (!S.open) openShop(); else if (confirm('Close the shop for today?\n\nThe day ends now; guests already inside will finish.')) endDay(false); },
   hireRole: role => {
     if (role !== 'cleaner' || S.level < CLEANER_LVL) return;
     if (staffBy('cleaner').length >= 2) return toast('You already have 2 cleaners', 'bad');
@@ -1025,10 +1034,10 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]
 $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#paceV').textContent = e.target.value + '%'; });
 function syncBtns() {
   $('#sound').textContent = S.mute ? '🔇' : '🔊';
-  { const op = isOpen(), pr = PERIODS[periodNow()]; $('#clock').innerHTML = `${op ? pr.e : '🌙'} <b>${fmtClock()}</b> · Day ${S.day} · ${op ? pr.n : 'Closed – opens ' + String(OPEN_H).padStart(2, '0') + ':00'}`; $('#clock').className = 'stat clock' + (op ? '' : ' shut'); }
+  { const op = isOpen(), pr = PERIODS[periodNow()]; $('#clock').innerHTML = `${op ? pr.e : '🌙'} <b>${fmtClock()}</b> · Day ${S.day} · ${op ? pr.n : 'Closed'}`; $('#clock').className = 'stat clock' + (op ? '' : ' shut'); $('#openbtn').textContent = op ? '⏹ Close shop' : '🔓 Open shop'; $('#openbtn').className = 'b sm ' + (op ? 'ghost' : 'pulse'); }
   $('#daily').style.display = dailyReady() ? '' : 'none';
   const P = R.player, need1 = R.custs.some(c => c.state === 'needOrder');
-  $('#hint').textContent = !isOpen() ? '🌙 The shop is closed for the night – staff tidy up while time flies until morning (open 06:00–22:00).' : P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
+  $('#hint').textContent = !isOpen() ? `🔓 The shop is closed. Press “Open shop” in the top bar to start day ${S.day} – the clock starts at 06:00 and the day ends at 22:00.` : P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
     : P.trash ? `You are carrying ${P.trash} dirty dish(es) – take them to the 🗑️ bin at the back of the shop.`
     : R.dirty.length >= 2 ? 'Tables are getting messy – walk over the 🍽️ icons to collect dishes, then dump them in the bin (messy shop = fewer customers).'
     : need1 ? 'Walk up to a customer with a 🔔 bubble to take their order (waiters help too).'
@@ -1042,6 +1051,8 @@ function syncBtns() {
 }
 $('#sound').addEventListener('click', () => { S.mute = !S.mute; syncBtns(); snd('click'); });
 $('#daily').addEventListener('click', () => { claimDaily(); syncBtns(); });
+$('#openbtn').addEventListener('click', () => { A.toggleShop(); syncBtns(); });
+$('#clock').addEventListener('click', () => { A.toggleShop(); syncBtns(); });
 $('#share').addEventListener('click', () => {
   const t = `🍰 My City & Sweet shop: Level ${S.level}, $${fmt(S.earned)} earned, ${S.served} happy customers, ${S.rating.toFixed(1)}★. Can you beat me?`;
   if (navigator.share) navigator.share({ title: 'City & Sweet', text: t, url: location.href }).catch(() => {});
@@ -1071,7 +1082,7 @@ function pShop() {
     const c = machUpCost(k, l);
     h += `<div class="card"><div class="ic">${m.e}</div><div class="tx"><b>${m.name} L${l}</b><small>Speed ×${machSpeed(l).toFixed(2)} · ${machSlots(l)} parallel slot(s)</small></div>${l < 9 ? btn('⬆ ' + $$(c), 'upMach', k, c) : '<span class="pill">MAX</span>'}</div>`;
   }
-  h += `<h3>📋 Menu</h3><small>🕒 Open ${String(OPEN_H).padStart(2, '0')}:00–${CLOSE_H}:00 · right now people want <b>${PERIODS[periodNow()].n.toLowerCase()}</b> – the menu board shows the best sellers.</small><div class="row">`;
+  h += `<h3>📋 Menu</h3><small>🕒 You open the shop each day (06:00–${CLOSE_H}:00) · right now people want <b>${PERIODS[periodNow()].n.toLowerCase()}</b> – the menu board shows the best sellers.</small><div class="row">`;
   ITEMS.forEach(i => { const ok = S.level >= i.lvl && S.mach[i.m]; h += `<span class="pill" style="opacity:${ok ? 1 : .45}">${i.e} ${i.name} ${ok ? $$(Math.round(priceOf(i))) : '🔒L' + i.lvl}</span>`; });
   return h + '</div>';
 }
@@ -1182,7 +1193,7 @@ function hud() {
   $('#pace').value = S.pace * 100; $('#paceV').textContent = Math.round(S.pace * 100) + '%';
   const away = Math.min((Date.now() - S.t) / 1000, 7200);
   if (away > 60 && passiveInc() > 0) { const g = Math.round(passiveInc() * away * 0.5); gain(g); toast(`Welcome back! Your buildings & branches earned $${fmt(g)} while you were away.`, 'good'); }
-  render(true);
+  render(true); syncBtns();
   let last = performance.now(), rt = 0, st = 0, gt = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
