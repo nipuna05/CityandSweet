@@ -180,7 +180,7 @@ const CITY_THEME = {
 function freshState() {
   return {
     money: 120, xp: 0, level: 1, rating: 4.0, earned: 0, served: 0,
-    tier: 1, tables: 2, lounge: [],
+    tier: 1, tables: 2, lounge: [], terrace: 0,
     mach: { juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 },
     clock: 6 * 60, day: 1, open: false, goods: {},
     staff: [{ id: 1, role: 'waiter', name: 'Mia', g: 'f', lvl: 1, trait: 'none', served: 0 }],
@@ -199,7 +199,7 @@ S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 }, S.
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) { const o = Object.assign(freshState(), JSON.parse(raw)); o.lounge = o.lounge || []; return o; }
+    if (raw) { const o = Object.assign(freshState(), JSON.parse(raw)); o.lounge = o.lounge || []; o.terrace = o.terrace || 0; return o; }
   } catch (e) { /* ignore */ }
   return freshState();
 }
@@ -219,7 +219,7 @@ const TK = { x: 604, y: 305 };   // take-away counter: customers stand at y = TK
 const tier = () => TIERS[S.tier - 1];
 const cityNow = () => CITIES.find(c => c.id === S.at) || CITIES[0];
 /* One shop = these keys. Money, level, xp, goals, city buildings and decorations are shared by all shops. */
-const SHOP_KEYS = ['tier', 'tables', 'lounge', 'mach', 'clock', 'day', 'open', 'goods', 'staff', 'nextId', 'drive', 'bin', 'take', 'rating'];
+const SHOP_KEYS = ['tier', 'tables', 'lounge', 'terrace', 'mach', 'clock', 'day', 'open', 'goods', 'staff', 'nextId', 'drive', 'bin', 'take', 'rating'];
 const CITY_SETUP = {                                   // every branch opens with its own kit: machines and tables suit the local style
   berry: { tables: 3, mach: { juicer: 2, oven: 0, candy: 0, coffee: 0 }, motto: 'a juice-bar shack on the sand' },
   tokyo: { tables: 2, mach: { juicer: 1, oven: 1, candy: 0, coffee: 0 }, motto: 'a tiny taiyaki & tea house' },
@@ -228,7 +228,7 @@ const CITY_SETUP = {                                   // every branch opens wit
 };
 function newShop(city) {
   const g = Math.random() < 0.5 ? 'f' : 'm', su = CITY_SETUP[city] || { tables: 2, mach: { juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 } };
-  return { tier: 1, tables: su.tables, lounge: [], mach: Object.assign({ juicer: 0, oven: 0, candy: 0, coffee: 0, choco: 0 }, su.mach), clock: 6 * 60, day: 1, open: false, goods: {},
+  return { tier: 1, tables: su.tables, lounge: [], terrace: 0, mach: Object.assign({ juicer: 0, oven: 0, candy: 0, coffee: 0, choco: 0 }, su.mach), clock: 6 * 60, day: 1, open: false, goods: {},
     staff: [{ id: 1, role: 'waiter', name: freshName(g), g, lvl: 1, trait: 'none', served: 0 }], nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 }, bin: { owned: false, lvl: 1, waste: 0, fert: 0, auto: true, sold: 0 }, take: { on: true, mix: 0.2 }, rating: 4.0 };
 }
@@ -246,7 +246,7 @@ function goTo(id, quiet) {                                        // walk out of
   const snap = {}; SHOP_KEYS.forEach(k => { snap[k] = S[k]; }); S.shops[S.at] = snap;
   const nxt = S.shops[id] || newShop(id); S.at = id;
   SHOP_KEYS.forEach(k => { S[k] = nxt[k]; });
-  S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 }, S.mach); S.goods = S.goods || {}; S.lounge = S.lounge || [];
+  S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 }, S.mach); S.goods = S.goods || {}; S.lounge = S.lounge || []; S.terrace = S.terrace || 0;
   resetRuntime(); R.ui.plot = null;
   if (!quiet) { const c = cityNow(); toast(id === 'home' ? '🏠 Back in Sweetville' : `${c.flag} Welcome to your shop in ${c.name}! Prices here are ×${CITY_THEME[id].price}. Open it to start the day.`, 'good'); }
   render(true); syncBtns();
@@ -289,7 +289,7 @@ function updatePeds(dt) {
   if (R.pedT <= 0) {
     R.pedT = rnd(8, 18);
     if (R.peds.length < 3 && h >= 7 && h < 21.5) {
-      const dir = Math.random() < 0.5 ? 1 : -1, r = Math.random(), kind = r < 0.15 ? 'jog' : r < 0.32 ? 'balloon' : r < 0.45 ? 'pair' : 'walk', y = 437 + Math.floor(rnd(0, 2)) * 6;
+      const dir = Math.random() < 0.5 ? 1 : -1, r = Math.random(), kind = r < 0.15 ? 'jog' : r < 0.32 ? 'balloon' : r < 0.45 ? 'pair' : 'walk', y = (S.terrace ? 493 : 437) + Math.floor(rnd(0, 2)) * 5;
       const mk = (off) => ({ x: (dir > 0 ? -20 : 676) - dir * off, y, dir, kind, spd: kind === 'jog' ? rnd(62, 78) : rnd(24, 38), look: randomLook() });
       R.peds.push(mk(0)); if (kind === 'pair') R.peds.push(Object.assign(mk(20), { y: y + 1, kind: 'walk' }));
     }
@@ -419,13 +419,18 @@ function claimDaily() {
 // Furniture kinds. Add a 'sofa' here later (more chairs = bigger groups).
 const FURN = { table4: { name: 'Table + 4 chairs', chairs: [[-24, -4], [24, -4], [-24, 26], [24, 26]] },
                sofa:   { name: 'Sofa lounge (6 seats)', chairs: [[-36, -4], [0, -4], [36, -4], [-36, 26], [0, 26], [36, 26]] } };
-const LOUNGE_LVL = 8, loungeMax = () => (S.tier >= 6 ? 3 : S.tier >= 4 ? 2 : 1), loungeCost = () => [1800, 4200, 9000][S.lounge.length] || 9000, machMax = () => (S.tier >= 6 ? 12 : 9);
+const LOUNGE_LVL = 8, loungeMax = () => (S.tier >= 4 ? 2 : 1), loungeCost = () => [1800, 4200][S.terrace + S.lounge.length] || 4200, TERRACE = [{ tx: 339, ty: 438 }, { tx: 213, ty: 438 }], machMax = () => (S.tier >= 6 ? 12 : 9);
 const ROW_Y = [168, 344, 256];          // fill order: top row, bottom row, then the middle – keeps the room balanced
 const tablePos = i => ({ tx: 130 + (i % 4) * 125, ty: ROW_Y[Math.floor(i / 4)] });
 function rebuildSeats() {            // only appends – existing seats keep their customers
   for (let i = R.tables.length; i < S.tables; i++) {
     const { tx, ty } = tablePos(i), kind = S.lounge.includes(i) ? 'sofa' : 'table4', t = { i, tx, ty, kind, seats: [], crx: kind === 'sofa' ? 22 : 31, cry: kind === 'sofa' ? 7 : 20 };
     FURN[kind].chairs.forEach(([dx, dy]) => { const st = { x: tx + dx, y: ty + dy, tx, ty, table: t, cust: null }; t.seats.push(st); R.seats.push(st); });
+    R.tables.push(t);
+  }
+  for (let k = R.tables.filter(t => t.terrace).length; k < (S.terrace || 0); k++) {                // terrace lounges live in the front garden, outside the table grid
+    const { tx, ty } = TERRACE[k], t = { i: 20 + k, tx, ty, kind: 'sofa', terrace: true, seats: [], crx: 22, cry: 7 };
+    FURN.sofa.chairs.forEach(([dx, dy]) => { const sx = { x: tx + dx, y: ty + dy, tx, ty, table: t, cust: null }; t.seats.push(sx); R.seats.push(sx); });
     R.tables.push(t);
   }
 }
@@ -536,7 +541,7 @@ function updateCustomers(dt) {
   R.custs.forEach(c => {
     switch (c.state) {
       case 'queue': moveToward(c, c.tx, c.ty, 80 * (c.spd || 1), dt); c.pat -= dt; break;
-      case 'walkSeat': if (moveToward(c, c.tx, c.ty, 80 * (c.spd || 1), dt)) c.state = 'needOrder'; c.pat -= dt; break;
+      case 'walkSeat': if (walkTo(c, c.tx, c.ty, 80 * (c.spd || 1), dt)) c.state = 'needOrder'; c.pat -= dt; break;
       case 'needOrder': case 'waiting': c.pat -= dt; break;
       case 'eating':
         c.eat -= dt;
@@ -548,7 +553,7 @@ function updateCustomers(dt) {
         }
         break;
       case 'walkTake': if (moveToward(c, c.tx, c.ty, 80 * (c.spd || 1), dt)) c.state = 'needOrder'; c.pat -= dt; break;
-      case 'leaving': if (moveToward(c, c.tx, c.ty, 90, dt)) c.gone = true; break;
+      case 'leaving': if (walkTo(c, c.tx, c.ty, 90, dt)) c.gone = true; break;
     }
     if (c.alive && c.pat <= 0) leave(c, true);
   });
@@ -967,7 +972,16 @@ function drawOutside(tm) {
     emo(d.e, sx + sway, sy + off, sz);
   });
   // street furniture: bench, parked bicycle and two lamp posts (they light up at dusk)
-  { const gl = Math.min(1, Math.max(0, (skyTint()[3] - 0.08) / 0.2)); gBench(ctx, 268, 456); gBike(ctx, 360, 450); gLampPost(ctx, 196, 466, gl); gLampPost(ctx, 494, 466, gl); }
+  { const gl = Math.min(1, Math.max(0, (skyTint()[3] - 0.08) / 0.2)); gBench(ctx, 492, 458); gBike(ctx, 120, 458); gLampPost(ctx, 150, 466, gl); gLampPost(ctx, 404, 466, gl); }
+  // terrace: a wooden deck under each lounge, and a dashed spot for the next one
+  for (let k = 0; k < TERRACE.length; k++) {
+    const T = TERRACE[k], built = k < (S.terrace || 0), next = !built && k === (S.terrace || 0) && S.level >= LOUNGE_LVL && S.terrace < loungeMax();
+    if (!built && !next) continue;
+    ctx.globalAlpha = built ? 1 : 0.45; ctx.fillStyle = '#c9a26b'; ctx.fillRect(T.tx - 62, 420, 124, 78); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 1.4; ctx.strokeRect(T.tx - 62, 420, 124, 78);
+    ctx.strokeStyle = '#b08a52'; ctx.lineWidth = 1; for (let y = 428; y < 498; y += 8) { ctx.beginPath(); ctx.moveTo(T.tx - 62, y); ctx.lineTo(T.tx + 62, y); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    if (next) { ctx.setLineDash([6, 4]); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 2; ctx.strokeRect(T.tx - 62, 420, 124, 78); ctx.setLineDash([]); txt('🛋️ terrace lounge', T.tx, 452, 11, '#5b3a1e'); txt('Shop tab → build', T.tx, 466, 9, '#5b3a1e'); }
+  }
   // beauty sign
   ctx.fillStyle = '#c28b5a'; ctx.fillRect(10, 472, 138, 24); ctx.fillStyle = '#e8b887'; ctx.fillRect(12, 474, 134, 20);
   ctx.fillStyle = '#9a6a3f'; ctx.fillRect(22, 496, 6, 4); ctx.fillRect(130, 496, 6, 4);
@@ -1250,9 +1264,8 @@ const A = {
   buyMach: k => { if (S.level < MACH[k].unlock) return; if (spend(MACH[k].cost)) { S.mach[k] = 1; toast(`${MACH[k].name} installed!`, 'good'); } },
   buyLounge: () => {
     if (S.level < LOUNGE_LVL) return toast(`🛋️ The sofa lounge unlocks at level ${LOUNGE_LVL}`, 'bad');
-    if (S.lounge.length >= loungeMax()) return toast(S.tier >= 6 ? 'You already have all three sofa lounges' : S.tier >= 4 ? 'Upgrade to Royal Palace for a third sofa lounge' : 'Upgrade to Grand Bistro for a second sofa lounge', 'bad');
-    if (S.tables >= tier().tables) return toast('Upgrade the shop for more space first – a lounge takes one table space', 'bad');
-    if (spend(loungeCost())) { S.lounge.push(S.tables); S.tables++; rebuildSeats(); snd('level'); toast('🛋️ Sofa lounge added! Groups of 5–6 can come now, and guests there are more patient.', 'lv'); }
+    if (S.terrace >= loungeMax()) return toast(S.tier >= 4 ? 'The terrace is full – both lounges are built' : 'Upgrade to Grand Bistro for room for a second terrace lounge', 'bad');
+    if (spend(loungeCost())) { S.terrace++; rebuildSeats(); snd('level'); toast('🛋️ Terrace lounge built in the front garden! Groups of 5–6 can come now, and guests there are more patient.', 'lv'); }
   },
   buyTable: () => { if (S.tables >= tier().tables) return toast('Upgrade the shop for more space first', 'bad'); if (spend(60 * Math.pow(1.6, S.tables))) { S.tables++; rebuildSeats(); } },
   upTier: () => { const n = TIERS[S.tier]; if (!n) return; if (S.level < n.lvl) return toast('Reach level ' + n.lvl, 'bad'); if (spend(n.cost)) { S.tier++; toast(`🏗️ Shop upgraded to ${n.name}!`, 'lv'); } },
@@ -1352,14 +1365,14 @@ function pShop() {
   let h = `<h3>🏗️ ${S.at === 'home' ? 'Your Shop' : cityNow().flag + ' ' + cityNow().name + ' shop'}</h3>`;
   const n = TIERS[S.tier];
   h += `<div class="card"><div class="ic">${tier().sign}</div><div class="tx"><b>${tier().name}</b>
-    <small>Tables ${S.tables}/${tier().tables} (${S.tables * 4 + S.lounge.length * 2} seats) · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
+    <small>Tables ${S.tables}/${tier().tables} (${S.tables * 4 + S.lounge.length * 2 + S.terrace * 6} seats) · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
     ${btn('+ Table ' + $$(Math.round(60 * Math.pow(1.6, S.tables))), 'buyTable', undefined, Math.round(60 * Math.pow(1.6, S.tables)), S.tables >= tier().tables ? 'ghost' : '')}</div>`;
   if (n) h += `<div class="card ${S.level < n.lvl ? 'lock' : ''}"><div class="ic">${n.sign}</div><div class="tx"><b>Upgrade → ${n.name}</b>
     <small>Benefits: ${n.tables} tables · prices ×${n.price} · customers ×${n.rate} · more patience · ${n.staff} staff slots · <b>+1 of each staff role</b></small><small>Needs level ${n.lvl}</small></div>
     ${btn($$(n.cost), 'upTier', undefined, n.cost)}</div>`;
-  { const full = S.lounge.length >= loungeMax(), lk = S.level < LOUNGE_LVL;
-    h += `<div class="card ${lk ? 'lock' : ''}"><div class="ic">🛋️</div><div class="tx"><b>Sofa lounge${lk ? ' — unlocks at level ' + LOUNGE_LVL : ' (' + S.lounge.length + '/' + loungeMax() + ')'}</b>
-      <small>Seats 6 · brings groups of 5–6 · guests wait 25 s longer · uses one table space</small><small>${lk ? '🔒 Needs level ' + LOUNGE_LVL + ' (you are level ' + S.level + ')' : full ? (S.tier >= 6 ? 'Maximum reached' : S.tier >= 4 ? 'Third lounge: upgrade to Royal Palace' : 'Second lounge: upgrade to Grand Bistro') : S.tables >= tier().tables ? 'Needs a free table space – upgrade the shop' : 'Ready to place'}</small></div>
+  { const full = S.terrace >= loungeMax(), lk = S.level < LOUNGE_LVL;
+    h += `<div class="card ${lk ? 'lock' : ''}"><div class="ic">🛋️</div><div class="tx"><b>Terrace sofa lounge${lk ? ' — unlocks at level ' + LOUNGE_LVL : ' (' + S.terrace + '/' + loungeMax() + ')'}</b>
+      <small>Built in the front garden · seats 6 · brings groups of 5–6 · guests wait 25 s longer · <b>uses no table space</b></small><small>${lk ? '🔒 Needs level ' + LOUNGE_LVL + ' (you are level ' + S.level + ')' : full ? (S.tier >= 4 ? 'Terrace is full' : 'Second lounge: upgrade to Grand Bistro') : 'Ready to build'}</small></div>
       ${btn($$(loungeCost()), 'buyLounge', undefined, loungeCost(), lk || full ? 'ghost' : '')}</div>`; }
   h += `<h3>⚙️ Machines</h3>`;
   for (const [k, m] of Object.entries(MACH)) {
