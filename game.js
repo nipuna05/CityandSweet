@@ -961,6 +961,11 @@ function update(dt) {
 const FONT = s => `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
 function emo(t, x, y, s = 26) { ctx.fillStyle = '#000'; ctx.font = FONT(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
 function txt(t, x, y, s = 12, col = '#4a3340', al = 'center') { ctx.font = `700 ${s}px "Segoe UI",sans-serif`; ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
+function nameTag(t, x, y) {                                           // small readable pill: legible over tables, bunting and machines alike
+  ctx.font = '700 9px "Segoe UI",sans-serif'; const w = ctx.measureText(t).width + 8;
+  ctx.globalAlpha = 0.78; ctx.fillStyle = '#fff8fb'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 6.5, w, 13, 6) : ctx.rect(x - w / 2, y - 6.5, w, 13); ctx.fill(); ctx.globalAlpha = 1;
+  txt(t, x, y + 0.5, 9, '#6b4a5a');
+}
 function bar(x, y, w, p, col) { ctx.fillStyle = '#0003'; ctx.fillRect(x - w / 2, y, w, 4); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, p)), 4); }
 /* Artwork lives in gfx.js – thin wrappers that bind the canvas */
 const drawItem = (it, x, y, size) => drawItemGfx(ctx, it, x, y, size);
@@ -1135,10 +1140,11 @@ function draw() {
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
   const nameBoxes = [];                                                  // staff name tags never overlap: a crowded one steps down a line
-  S.staff.filter(s => s.run).sort((a, b) => a.run.x - b.run.x).forEach(s => { const w = s.run, hw = s.name.length * 2.9 + 2, crewTag = s.role === 'cashier' || s.role === 'packer', dir = crewTag ? -10 : 10; let ny = crewTag ? w.y - 34 : w.y + 36;   // counter crew: tags above the head (the counter and plaque are below)
-    for (let k = 0; k < 4 && nameBoxes.some(b => Math.abs(b.x - w.x) < b.hw + hw && Math.abs(b.y - ny) < 10); k++) ny += dir;
+  S.staff.filter(s => s.run).sort((a, b) => a.run.x - b.run.x).forEach(s => { const w = s.run, hw = s.name.length * 2.9 + 2, crewTag = s.role === 'cashier' || s.role === 'packer', dir = crewTag ? -14 : 14; let ny = crewTag ? w.y - 34 : w.y + 36;   // counter crew: tags above the head (the counter and plaque are below)
+    for (let k = 0; k < 4 && nameBoxes.some(b => Math.abs(b.x - w.x) < b.hw + hw && Math.abs(b.y - ny) < 13); k++) ny += dir;
     nameBoxes.push({ x: w.x, y: ny, hw }); w.nameY = ny; });
-  S.staff.forEach(s => { if (!s.run) return; const w = s.run; txt(s.name, w.x, w.nameY || w.y + 36, 10, '#6b4a5a');
+  S.staff.forEach(s => { if (!s.run) return; const w = s.run;
+    if (!(s.role === 'waiter' || s.role === 'cleaner') || (w.v || 0) < 18) nameTag(s.name, w.x, w.nameY || w.y + 36);   // walking waiters hide their tag so it never covers a table
     if (w.ring > 0) { w.ring -= 1 / 60; if (s.role === 'cashier') txt('💵 ka-ching', w.x + 4, w.y - 38 - (1.4 - w.ring) * 6, 10, '#2b8a3e'); }
     if (w.state === 'taking') txt(s.role === 'chef' ? '🍳' : s.role === 'cashier' ? '🧾' : '📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
   { const P = R.player; ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 33, 30, 13); txt('YOU', P.x, P.y + 39, 10, '#fff');
