@@ -1139,12 +1139,20 @@ function draw() {
     } }); }
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
+  { const crew = S.staff.filter(x => x.run && (x.role === 'cashier' || x.role === 'packer'));      // name plate hanging under the TAKE-AWAY sign
+    if (crew.length && S.take.on) {
+      const rows = []; for (let i = 0; i < crew.length; i += 2) rows.push(crew.slice(i, i + 2).map(x => (x.role === 'cashier' ? '💁 ' : '🛍️ ') + x.name).join('  ·  '));
+      ctx.font = '700 7px "Segoe UI",sans-serif'; const pw = Math.max(...rows.map(t => ctx.measureText(t).width)) + 8, ph = rows.length * 9 + 3, px = 632 - (Math.max(...rows.map(t => ctx.measureText(t).width)) + 8) / 2, py = 186 - (rows.length - 1) * 9;   // small plate above the crew's heads
+      ctx.globalAlpha = 0.82; ctx.fillStyle = '#fff8e6'; ctx.strokeStyle = '#c99a5b'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - pw / 2, py, pw, ph, 4) : ctx.rect(px - pw / 2, py, pw, ph); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+      rows.forEach((t, i) => txt(t, px, py + 6 + i * 9, 7, '#6b4a2b'));
+    } }
   const nameBoxes = [];                                                  // staff name tags never overlap: a crowded one steps down a line
   S.staff.filter(s => s.run).sort((a, b) => a.run.x - b.run.x).forEach(s => { const w = s.run, hw = s.name.length * 2.9 + 2, crewTag = s.role === 'cashier' || s.role === 'packer', dir = crewTag ? -14 : 14; let ny = crewTag ? w.y - 34 : w.y + 36;   // counter crew: tags above the head (the counter and plaque are below)
     for (let k = 0; k < 4 && nameBoxes.some(b => Math.abs(b.x - w.x) < b.hw + hw && Math.abs(b.y - ny) < 13); k++) ny += dir;
     nameBoxes.push({ x: w.x, y: ny, hw }); w.nameY = ny; });
   S.staff.forEach(s => { if (!s.run) return; const w = s.run;
-    if (!(s.role === 'waiter' || s.role === 'cleaner') || (w.v || 0) < 18) nameTag(s.name, w.x, w.nameY || w.y + 36);   // walking waiters hide their tag so it never covers a table
+    const crewTag = s.role === 'cashier' || s.role === 'packer', hov = Math.hypot(hoverPt.x - w.x, hoverPt.y - (w.y - 6)) < 22;
+    if (hov || (!crewTag && (!(s.role === 'waiter' || s.role === 'cleaner') || (w.v || 0) < 18))) nameTag(s.name, w.x, hov ? w.y - 40 : (w.nameY || w.y + 36));   // counter crew are listed on the name plate instead   // walking waiters hide their tag so it never covers a table
     if (w.ring > 0) { w.ring -= 1 / 60; if (s.role === 'cashier') txt('💵 ka-ching', w.x + 4, w.y - 38 - (1.4 - w.ring) * 6, 10, '#2b8a3e'); }
     if (w.state === 'taking') txt(s.role === 'chef' ? '🍳' : s.role === 'cashier' ? '🧾' : '📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
   { const P = R.player; ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 33, 30, 13); txt('YOU', P.x, P.y + 39, 10, '#fff');
@@ -1258,6 +1266,9 @@ function drawSkyTint() {
 }
 
 /* ---------------------------  INPUT  --------------------------- */
+const hoverPt = { x: -99, y: -99 };                                       // mouse / finger position on the canvas: staff under it show their name
+['mousemove', 'pointermove', 'pointerdown'].forEach(ev => cv.addEventListener(ev, e => { const r = cv.getBoundingClientRect(); hoverPt.x = (e.clientX - r.left) * W / r.width; hoverPt.y = (e.clientY - r.top) * H / r.height; }, { passive: true }));
+cv.addEventListener('mouseleave', () => { hoverPt.x = hoverPt.y = -99; });
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
   if (S.bin.owned && Math.hypot(x - BOOTH.x, y - BOOTH.y) < 44) { callTruck(false); return; }
