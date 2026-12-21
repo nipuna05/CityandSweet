@@ -33,7 +33,7 @@ const TOD = {
   donut: [3, 2, 2], candy: [1, 2, 3], sundae: [0.5, 3, 3], split: [0.5, 2, 3], espresso: [4, 2, 1], iced: [1, 4, 2], cappu: [4, 2, 2], mocha: [2, 2, 4],
 };
 const PERIODS = [{ n: 'Breakfast', t: 'BREAKFAST', e: '🌅' }, { n: 'Lunch & afternoon', t: 'LUNCH', e: '☀️' }, { n: 'Evening treats', t: 'EVENING', e: '🌇' }];
-const OPEN_H = 6, CLOSE_H = 22;
+const OPEN_H = 6, CLOSE_H = 22, TAKE_CLOSE_H = 24;      // dining room & drive-in close at 22:00, the take-away counter stays open until midnight
 const MACH = {
   juicer: { name: 'Juice & Fruit Bar', e: '🧃', unlock: 1, cost: 0,   x: 40 },
   oven:   { name: 'Oven',        e: '♨️', unlock: 2, cost: 150, x: 136 },
@@ -211,9 +211,12 @@ const unlockedItems = () => ITEMS.filter(i => S.level >= i.lvl && S.mach[i.m] > 
 /* ---- clock: 1 game hour ≈ 25 s while open; the night is fast-forwarded ---- */
 const hourNow = () => S.clock / 60;
 const isOpen = () => !!S.open;
+const takeLate = () => S.take.on;                                     // late hours need the take-away counter to be switched on
+const dineOpen = () => isOpen() && hourNow() < CLOSE_H;                // dining room + drive-in
+const dayEndH = () => (takeLate() ? TAKE_CLOSE_H : CLOSE_H);
 const periodNow = () => { const h = hourNow(); return h < 11 ? 0 : h < 16 ? 1 : 2; };
 const fmtClock = () => { const m = Math.floor(S.clock) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-const rushNow = () => { const h = hourNow(); return h < 7 ? 0.7 : h < 10 ? 1.2 : h < 12 ? 0.9 : h < 14.5 ? 1.45 : h < 17 ? 0.9 : h < 20 ? 1.35 : 0.8; };
+const rushNow = () => { const h = hourNow(); return h >= 22 ? 0.9 : h < 7 ? 0.7 : h < 10 ? 1.2 : h < 12 ? 0.9 : h < 14.5 ? 1.45 : h < 17 ? 0.9 : h < 20 ? 1.35 : 0.8; };
 const tod = it => (TOD[it.id] || [1, 1, 1])[periodNow()];
 function pickItem(list) {                                   // weighted by what suits the time of day
   list = list || unlockedItems(); const tot = list.reduce((a, i) => a + tod(i), 0); let r = Math.random() * tot;
@@ -221,8 +224,13 @@ function pickItem(list) {                                   // weighted by what 
 }
 function updateClock(dt) {                                  // the clock only runs while the shop is open
   if (!S.open) return;
+  const was = S.clock;
   S.clock += dt * 2.4;
-  if (S.clock >= CLOSE_H * 60) endDay(true);
+  if (was < CLOSE_H * 60 && S.clock >= CLOSE_H * 60 && takeLate() && S.clock < TAKE_CLOSE_H * 60) {
+    R.custs.filter(c => c.state === 'queue').forEach(c => leave(c, false));
+    toast(`🌙 The dining room and drive-in are closed – the 🛍️ take-away counter stays open until ${TAKE_CLOSE_H}:00`, 'good');
+  }
+  if (S.clock >= dayEndH() * 60) endDay(true);
 }
 function endDay(auto) {
   const earned = Math.round(S.earned - (R.dayEarn0 || 0)), served = S.served - (R.dayServed0 || 0), d = S.day;
@@ -345,7 +353,8 @@ function rate(good) {
 const FACES = ['🧑', '👩', '👨', '👧', '👦', '🧔', '👵', '🧓', '👱‍♀️', '🧑‍🦱'];
 function spawnGroup() {
   const items = unlockedItems(); if (!items.length) return 0;
-  if (S.take.on && Math.random() < S.take.mix) {
+  const lateNight = !dineOpen();                                        // after 22:00 only take-away guests come
+  if (S.take.on && (lateNight || Math.random() < S.take.mix)) {
     const used = R.custs.filter(c => c.takeaway && c.alive).map(c => c.slot), slot = [0, 1, 2].find(i => !used.includes(i));
     if (slot !== undefined) {
       R.custs.push({ x: -24, y: 315, tx: TK.x, ty: TK.y + slot * 30, state: 'walkTake', takeaway: true, slot, group: R.gid++, item: pickItem(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
@@ -353,6 +362,7 @@ function spawnGroup() {
       return 1;
     }
   }
+  if (lateNight) return 0;
   const n = pick([1, 1, 1, 2, 2, 2, 3, 3, 4]);
   if (R.custs.filter(c => c.state === 'queue').length + n > 6) return 0;
   const g = R.gid++;
@@ -412,7 +422,7 @@ function updateCustomers(dt) {
         c.eat -= dt;
         if (c.eat <= 0) {
           sale(c, 1); c.rounds = (c.rounds || 0) + 1;
-          if (c.rounds < 3 && Math.random() < 0.2 + 0.06 * S.rating) {   // happy guests may order another round and stay seated
+          if (c.rounds < 3 && dineOpen() && Math.random() < 0.2 + 0.06 * S.rating) {   // happy guests may order another round and stay seated
             c.item = pickItem(); c.state = 'needOrder'; c.claimed = null; c.pat = c.maxPat * 0.75; float(c.x, c.y - 34, '😋 more!');
           } else leave(c, false);
         }
@@ -629,7 +639,7 @@ const CAR_X = 696, WIN_Y = 200, CAR_GAP = 74;     // cars use the lane next to t
 const CAR_COLS = ['#e8567a', '#4c6ef5', '#37b24d', '#f59f00', '#9c5ac9', '#16a6b6', '#e8590c', '#ffffff'];
 function updateDrive(dt) {
   const D = S.drive;
-  if (D.owned && D.on && D.throttle > 0 && isOpen()) {
+  if (D.owned && D.on && D.throttle > 0 && dineOpen()) {
     R.carT -= dt;
     const act = R.cars.filter(c => !c.left).length;
     if (R.carT <= 0) {
@@ -890,7 +900,7 @@ function draw() {
   drawFront();
   emo(T.sign, 40, 22, 28); txt(S.at === 'home' ? T.name + ' – Lv ' + S.level : cityNow().name + ' · ' + T.name, 330, 22, S.at === 'home' ? 16 : 15, '#d6336c');
   // kitchen: menu board + machines
-  drawMenuBoard(ctx, unlockedItems().sort((a, b) => tod(b) - tod(a) || b.price - a.price).slice(0, 4).map(i => ({ it: i, price: Math.round(priceOf(i)) })), PERIODS[periodNow()].t);
+  drawMenuBoard(ctx, unlockedItems().sort((a, b) => tod(b) - tod(a) || b.price - a.price).slice(0, 4).map(i => ({ it: i, price: Math.round(priceOf(i)) })), (dineOpen() ? PERIODS[periodNow()].t : 'LATE TAKE-AWAY'));
   drawWallClock(548, 21, 14, tm);
   for (const [k, m] of Object.entries(MACH)) {
     const lv = S.mach[k], q = R.jobs.filter(j => j.item.m === k), act = q.filter(j => j.active);
@@ -1133,10 +1143,10 @@ $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#p
 function syncBtns() {
   $('#sound').textContent = S.mute ? '🔇' : '🔊';
   { const c = cityNow(); $('#where').textContent = c.flag + ' ' + c.name; $('#homebtn').style.display = S.at === 'home' ? 'none' : ''; }
-  { const op = isOpen(), pr = PERIODS[periodNow()]; $('#clock').innerHTML = `${op ? pr.e : '🌙'} <b>${fmtClock()}</b> · Day ${S.day} · ${op ? pr.n : 'Closed'}`; $('#clock').className = 'stat clock' + (op ? '' : ' shut'); $('#openbtn').textContent = op ? '⏹ Close shop' : '🔓 Open shop'; $('#openbtn').className = 'b sm ' + (op ? 'ghost' : 'pulse'); }
+  { const op = isOpen(), pr = PERIODS[periodNow()]; $('#clock').innerHTML = `${op ? (dineOpen() ? pr.e : '🛍️') : '🌙'} <b>${fmtClock()}</b> · Day ${S.day} · ${op ? (dineOpen() ? pr.n : 'Take-away only') : 'Closed'}`; $('#clock').className = 'stat clock' + (op ? '' : ' shut'); $('#openbtn').textContent = op ? '⏹ Close shop' : '🔓 Open shop'; $('#openbtn').className = 'b sm ' + (op ? 'ghost' : 'pulse'); }
   $('#daily').style.display = dailyReady() ? '' : 'none';
   const P = R.player, need1 = R.custs.some(c => c.state === 'needOrder');
-  $('#hint').textContent = !isOpen() ? `🔓 The shop is closed. Press “Open shop” in the top bar to start day ${S.day} – the clock starts at 06:00 and the day ends at 22:00.` : P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
+  $('#hint').textContent = !isOpen() ? `🔓 The shop is closed. Press “Open shop” in the top bar to start day ${S.day} – the clock starts at 06:00 and the dining room closes at 22:00 and the take-away counter at 24:00.` : !dineOpen() ? '🛍️ Dining room closed – only the take-away counter serves until 24:00. Take orders at the counter (right side) and hand over the bags.' : P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
     : P.trash ? `You are carrying ${P.trash} dirty dish(es) – take them to the 🗑️ bin at the back of the shop.`
     : R.dirty.length >= 2 ? 'Tables are getting messy – walk over the 🍽️ icons to collect dishes, then dump them in the bin (messy shop = fewer customers).'
     : need1 ? 'Walk up to a customer with a 🔔 bubble to take their order (waiters help too).'
@@ -1213,6 +1223,7 @@ function pSvc() {
   const D = S.drive, B = S.bin;
   let h = `<h3>🛍️ Dine-in &amp; Take-away</h3>
     <div class="card"><div class="ic">🛍️</div><div class="tx"><b>Take-away counter</b>
+      <small>🕒 Dining room &amp; drive-in: 06:00–22:00 · <b>take-away counter: until 24:00</b> (late-night customers order only here – keep it switched on).</small>
       <small>Take-away guests use their own counter (max 3 waiting) – never your tables – and leave with a bag. Dine-in guests can sit at any table and may order again after finishing. Pays ~5% less, but frees your tables for dine-in groups.</small>
       <div class="row seg">${[0, 0.2, 0.4, 0.6].map(v => `<button class="${S.take.mix === v ? 'on' : ''}" data-a="takeMix" data-k="${v}">${v * 100}% take-away</button>`).join('')}</div></div>
       ${btn(S.take.on ? '⏸ Close' : '▶ Open', 'takeOn', undefined, undefined, 'sm ' + (S.take.on ? 'red' : 'green'))}</div>
