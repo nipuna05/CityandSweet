@@ -115,6 +115,15 @@ const CITIES = [
   { id: 'ny',     name: 'New York Bites',country: 'USA',       flag: '🇺🇸', lvl: 22, cost: 600000, inc: 280 },
 ];
 
+/* Every city has its own look and price level */
+const CITY_THEME = {
+  home:  { wall: null,      price: 1.0,  sign: null },
+  berry: { wall: '#cdeffd', price: 1.12, sign: '🏖️' },
+  tokyo: { wall: '#ffdbe9', price: 1.3,  sign: '⛩️' },
+  paris: { wall: '#e8defa', price: 1.55, sign: '🗼' },
+  ny:    { wall: '#e3e7ec', price: 1.9,  sign: '🗽' },
+};
+
 /* ---------------------------  STATE  --------------------------- */
 function freshState() {
   return {
@@ -129,6 +138,7 @@ function freshState() {
     plots: Array.from({ length: 12 }, () => ({ own: false, b: null, lvl: 0 })),
     deco: {},
     cities: { home: 1 },
+    at: 'home', shops: {},
     pace: 1, take: { on: true, mix: 0.2 }, t: Date.now(), goal: 0, mute: false, daily: { last: '', streak: 0 },
   };
 }
@@ -155,6 +165,33 @@ const TK = { x: 604, y: 305 };   // take-away counter: customers stand at y = TK
 
 /* ---------------------------  DERIVED  --------------------------- */
 const tier = () => TIERS[S.tier - 1];
+const cityNow = () => CITIES.find(c => c.id === S.at) || CITIES[0];
+/* One shop = these keys. Money, level, xp, goals, city buildings and decorations are shared by all shops. */
+const SHOP_KEYS = ['tier', 'tables', 'mach', 'clock', 'day', 'open', 'goods', 'staff', 'nextId', 'drive', 'bin', 'take', 'rating'];
+function newShop() {
+  const g = Math.random() < 0.5 ? 'f' : 'm';
+  return { tier: 1, tables: 2, mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 }, clock: 6 * 60, day: 1, open: false, goods: {},
+    staff: [{ id: 1, role: 'waiter', name: freshName(g), g, lvl: 1, trait: 'none', served: 0 }], nextId: 2,
+    drive: { owned: false, on: true, throttle: 1, lvl: 1 }, bin: { owned: false, lvl: 1, waste: 0, fert: 0, auto: true, sold: 0 }, take: { on: true, mix: 0.2 }, rating: 4.0 };
+}
+function resetRuntime() {
+  S.staff.forEach(s => { if (s.run) s.run = null; });
+  Object.assign(R, { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], tables: [], dirty: [], pt: [], spawnT: 3, carT: 8, truck: null, truckCd: 0, unpaid: 0, jid: 1, gid: 1, binT: 0 });
+  Object.assign(R.player, { x: 300, y: 150, tx: null, ty: null, carry: null, trash: 0 });
+  rebuildSeats(); genCands();
+}
+function goTo(id, quiet) {                                        // walk out of this shop and into another one
+  if (id === S.at || (id !== 'home' && !S.cities[id])) return;
+  S.open = false;                                                 // leaving closes the shop (the clock keeps its time)
+  S.staff.forEach(s => { if (s.run) s.run = null; });
+  const snap = {}; SHOP_KEYS.forEach(k => { snap[k] = S[k]; }); S.shops[S.at] = snap;
+  const nxt = S.shops[id] || newShop(); S.at = id;
+  SHOP_KEYS.forEach(k => { S[k] = nxt[k]; });
+  S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); S.goods = S.goods || {};
+  resetRuntime(); R.ui.plot = null;
+  if (!quiet) { const c = cityNow(); toast(id === 'home' ? '🏠 Back in Sweetville' : `${c.flag} Welcome to your shop in ${c.name}! Prices here are ×${CITY_THEME[id].price}. Open it to start the day.`, 'good'); }
+  render(true); syncBtns();
+}
 const need = lv => 40 * lv + 10 * lv * lv;
 function beauty() { return DECOR.reduce((a, d) => a + (S.deco[d.id] || 0) * d.b, 0); }
 function perk(p) {
@@ -198,9 +235,9 @@ function openShop() {
   S.open = true; R.dayEarn0 = S.earned; R.dayServed0 = S.served; R.spawnT = 0.5;
   toast(`🌅 Day ${S.day} – shop open! The clock starts at ${fmtClock()}. Fresh ${PERIODS[0].n.toLowerCase()} menu!`, 'good');
 }
-const priceOf = it => it.price * tier().price * perk(it.cat) * (1 + tipBonus());
+const priceOf = it => it.price * tier().price * CITY_THEME[S.at].price * perk(it.cat) * (1 + tipBonus());
 const plotsInc = () => S.plots.reduce((a, p) => a + (p.b ? plotRate(p) : 0), 0);
-const passiveInc = () => CITIES.reduce((a, c) => a + (S.cities[c.id] && c.inc ? c.inc * S.cities[c.id] : 0), 0);
+const passiveInc = () => CITIES.reduce((a, c) => a + (c.id !== S.at && S.cities[c.id] && c.inc ? c.inc * S.cities[c.id] : 0), 0);   // the branch you are standing in earns real sales instead
 const fertPrice = () => 6 * (1 + 0.25 * (S.bin.lvl - 1)) * perk('fert');
 const driveUnlocked = () => S.level >= 4 && S.earned >= 1000;
 const binUnlocked = () => S.level >= 3;
@@ -840,7 +877,7 @@ function drawFront() {
   ctx.fillStyle = '#9c6b8a'; ctx.fillRect(DOOR.x - 20, 418, 40, 8);
 }
 function draw() {
-  const T = tier(), tm = performance.now() / 1000;
+  const T0 = tier(), th = CITY_THEME[S.at], T = Object.assign({}, T0, { wall: th.wall || T0.wall, sign: th.sign || T0.sign }), tm = performance.now() / 1000;
   ctx.clearRect(0, 0, W, H);
   // street + drive-in lane
   ctx.fillStyle = '#c9c9d1'; ctx.fillRect(0, 0, W, H);
@@ -851,7 +888,7 @@ function draw() {
   [[70, 5], [520, 5]].forEach(([wx], i) => { const sh = Math.sin(tm * 0.5 + i) * 6; ctx.fillStyle = 'rgba(255,244,190,0.11)'; ctx.beginPath(); ctx.moveTo(wx + 4, 36); ctx.lineTo(wx + 48, 36); ctx.lineTo(wx + 120 + sh, 250); ctx.lineTo(wx + 30 + sh, 250); ctx.fill(); });   // sunbeams through the windows
   ctx.strokeStyle = '#d9a37b'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 638, 398);
   drawFront();
-  emo(T.sign, 40, 22, 28); txt(T.name + ' – Lv ' + S.level, 330, 22, 16, '#d6336c');
+  emo(T.sign, 40, 22, 28); txt(S.at === 'home' ? T.name + ' – Lv ' + S.level : cityNow().name + ' · ' + T.name, 330, 22, S.at === 'home' ? 16 : 15, '#d6336c');
   // kitchen: menu board + machines
   drawMenuBoard(ctx, unlockedItems().sort((a, b) => tod(b) - tod(a) || b.price - a.price).slice(0, 4).map(i => ({ it: i, price: Math.round(priceOf(i)) })), PERIODS[periodNow()].t);
   drawWallClock(548, 21, 14, tm);
@@ -1063,6 +1100,8 @@ const A = {
   upBuild: () => { const p = S.plots[R.ui.plot]; if (p.lvl < 5 && spend(Math.round(BUILD[p.b].cost * Math.pow(1.7, p.lvl)))) p.lvl++; },
   demolish: () => { const p = S.plots[R.ui.plot]; if (confirm('Demolish this building? (no refund)')) { p.b = null; p.lvl = 0; } },
   deco: id => { const d = DECOR.find(x => x.id === id); if ((S.deco[id] || 0) >= d.max) return; if (spend(Math.round(d.cost * Math.pow(1.25, S.deco[id] || 0)))) S.deco[id] = (S.deco[id] || 0) + 1; },
+  visit: id => goTo(id),
+  goHome: () => goTo('home'),
   city: id => { const c = CITIES.find(x => x.id === id); if (!S.cities[id]) { if (S.level < c.lvl) return; if (spend(c.cost)) { S.cities[id] = 1; toast(`🌍 Opened a shop in ${c.name}!`, 'lv'); } } else if (S.cities[id] < 5 && spend(Math.round(c.cost * 0.6 * Math.pow(1.8, S.cities[id])))) S.cities[id]++; },
 };
 $('#body').addEventListener('click', e => {
@@ -1076,6 +1115,7 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]
 $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#paceV').textContent = e.target.value + '%'; });
 function syncBtns() {
   $('#sound').textContent = S.mute ? '🔇' : '🔊';
+  { const c = cityNow(); $('#where').textContent = c.flag + ' ' + c.name; $('#homebtn').style.display = S.at === 'home' ? 'none' : ''; }
   { const op = isOpen(), pr = PERIODS[periodNow()]; $('#clock').innerHTML = `${op ? pr.e : '🌙'} <b>${fmtClock()}</b> · Day ${S.day} · ${op ? pr.n : 'Closed'}`; $('#clock').className = 'stat clock' + (op ? '' : ' shut'); $('#openbtn').textContent = op ? '⏹ Close shop' : '🔓 Open shop'; $('#openbtn').className = 'b sm ' + (op ? 'ghost' : 'pulse'); }
   $('#daily').style.display = dailyReady() ? '' : 'none';
   const P = R.player, need1 = R.custs.some(c => c.state === 'needOrder');
@@ -1087,12 +1127,13 @@ function syncBtns() {
     : 'You are the 🙋 – move with arrow keys / WASD / the on-screen D-pad. Take orders and serve food yourself!';
   const q = R.custs.filter(c => c.state === 'queue').length, ordering = R.custs.filter(c => c.state === 'needOrder').length, dirty = dirtyTotal();
   const chip = (ic, label, n, warn) => `<span class="chip${warn ? ' warn' : ''}">${ic} ${label} <b>${n}</b></span>`;
-  $('#status').innerHTML = chip('🚪', 'Waiting', q, q >= 4) + chip('🔔', 'Need order', ordering, ordering >= 3) + chip('🍳', 'Cooking', R.jobs.length, R.jobs.length >= 8) + chip('🛎️', 'Ready', R.ready.length, R.ready.length >= 4) + chip('🍽️', 'Dirty', dirty, dirty >= 6) + chip('🚗', 'Cars', R.cars.length, false) + chip('🧽', 'Clean', Math.round(cleanliness() * 100) + '%', cleanliness() < 0.6) + (S.plots.some(p => p.b) ? chip('📦', 'City ready', '$' + Math.floor(readyCash()), readyCash() >= 300) : '');
+  $('#status').innerHTML = chip('🚪', 'Waiting', q, q >= 4) + chip('🔔', 'Need order', ordering, ordering >= 3) + chip('🍳', 'Cooking', R.jobs.length, R.jobs.length >= 8) + chip('🛎️', 'Ready', R.ready.length, R.ready.length >= 4) + chip('🍽️', 'Dirty', dirty, dirty >= 6) + chip('🚗', 'Cars', R.cars.length, false) + chip('🧽', 'Clean', Math.round(cleanliness() * 100) + '%', cleanliness() < 0.6) + (S.at === 'home' && S.plots.some(p => p.b) ? chip('📦', 'City ready', '$' + Math.floor(readyCash()), readyCash() >= 300) : '');
   const g = GOALS[S.goal];
   $('#goal').textContent = g ? `🎯 Goal ${S.goal + 1}/${GOALS.length}: ${g.t}  (reward $${fmt(g.r)})` : '🏆 All goals complete - keep growing your empire!';
 }
 $('#sound').addEventListener('click', () => { S.mute = !S.mute; syncBtns(); snd('click'); });
 $('#daily').addEventListener('click', () => { claimDaily(); syncBtns(); });
+$('#homebtn').addEventListener('click', () => { goTo('home'); });
 $('#openbtn').addEventListener('click', () => { A.toggleShop(); syncBtns(); });
 $('#clock').addEventListener('click', () => { A.toggleShop(); syncBtns(); });
 $('#share').addEventListener('click', () => {
@@ -1108,7 +1149,7 @@ const btn = (label, a, k, cost, extra = '') => `<button class="b ${extra}" data-
 const $$ = n => '$' + fmt(n);
 
 function pShop() {
-  let h = `<h3>🏗️ Your Shop</h3>`;
+  let h = `<h3>🏗️ ${S.at === 'home' ? 'Your Shop' : cityNow().flag + ' ' + cityNow().name + ' shop'}</h3>`;
   const n = TIERS[S.tier];
   h += `<div class="card"><div class="ic">${tier().sign}</div><div class="tx"><b>${tier().name}</b>
     <small>Tables ${S.tables}/${tier().tables} (4 chairs each = ${S.tables * 4} seats) · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
@@ -1180,6 +1221,7 @@ function pSvc() {
 }
 function pCity() {
   let h = `<h3>🏙️ City Spaces</h3>`;
+  if (S.at !== 'home') return h + `<div class="card lock"><div class="ic">🏙️</div><div class="tx">Your city buildings (farm, bakery…) stand next to the flagship shop in <b>Sweetville</b>. Go home to collect from them.</div>${btn('🏠 Go home', 'goHome', undefined, undefined, 'sm')}</div>` + pDeco();
   if (S.level < 5) return h + `<div class="card lock"><div class="ic">🔒</div><div class="tx">Reach <b>level 5</b> to buy land near your shop and build food-related buildings. (You are level ${S.level})</div></div>` + pDeco();
   const cost = Math.round(400 * Math.pow(1.5, S.plots.filter(x => x.own).length));
   const nb = S.plots.filter(p => p.b).length;
@@ -1211,13 +1253,13 @@ function pDeco() {
   return h;
 }
 function pMap() {
-  let h = `<h3>🗺️ World Map</h3><small>Open branches in other cities & countries. Each branch earns passive income; upgrade to earn more. (Full hands-on management of every branch is coming in a later version.)</small>`;
+  let h = `<h3>🗺️ World Map</h3><small>Open a branch, then <b>visit</b> it and run it yourself: every city has its own tables, machines, staff and clock, and pays higher prices. While you are away a manager earns passive income.</small>`;
   CITIES.forEach(c => {
-    const l = S.cities[c.id];
-    if (c.id === 'home') { h += `<div class="card"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b><small>Your flagship city · you are here</small></div><span class="pill">HOME</span></div>`; return; }
+    const l = S.cities[c.id], here = S.at === c.id, price = CITY_THEME[c.id].price;
+    if (c.id === 'home') { h += `<div class="card"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b><small>Your flagship city · prices ×${price}</small></div>${here ? '<span class="pill">YOU ARE HERE</span>' : btn('Go home', 'goHome', undefined, undefined, 'sm')}</div>`; return; }
     const up = Math.round(c.cost * 0.6 * Math.pow(1.8, l || 1));
-    h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>${l ? 'Branch L' + l + ' · income ' + $$(c.inc * l) + '/s' : 'Income ' + $$(c.inc) + '/s · needs level ' + c.lvl}</small></div>
-      ${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : l < 5 ? btn('⬆ ' + $$(up), 'city', c.id, up) : '<span class="pill">MAX</span>'}</div>`;
+    h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>${l ? 'Manager L' + l + ' · earns ' + $$(c.inc * l) + '/s while you are away' : 'Needs level ' + c.lvl + ' · away income ' + $$(c.inc) + '/s'} · prices ×${price}</small></div>
+      <div style="display:flex;flex-direction:column;gap:4px">${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : (here ? '<span class="pill">YOU ARE HERE</span>' : btn('✈ Visit shop', 'visit', c.id, undefined, 'sm')) + (l < 5 ? btn('⬆ Manager ' + $$(up), 'city', c.id, up, 'sm blue') : '<span class="pill">MAX</span>')}</div></div>`;
   });
   return h;
 }
@@ -1242,6 +1284,7 @@ function hud() {
 /* ---------------------------  BOOT / LOOP  --------------------------- */
 (function boot() {
   S.tier = Math.min(S.tier, TIERS.length);
+  if (S.at !== 'home') goTo('home', true);
   rebuildSeats(); genCands();
   $('#pace').value = S.pace * 100; $('#paceV').textContent = Math.round(S.pace * 100) + '%';
   const away = Math.min((Date.now() - S.t) / 1000, 7200);
