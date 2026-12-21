@@ -611,6 +611,24 @@ function drawShopBackdrop(c, T, tm) {
   if (T.tables >= 6) for (const lx of [130, 255, 380, 505]) { gL(c, lx, 134, lx, 146, '#555', 1); gP(c, [[lx - 6, 154], [lx + 6, 154], [lx + 3, 146], [lx - 3, 146]], '#ffd43b', '#b8860b'); gE(c, lx, 156, 7, 2.5, '#fff3a3aa'); }
 }
 /* ---------- the pet cat ---------- */
+/* Real four-legged walk: every leg has a hip, knee and paw; the paw plants on the ground and slides back while the body moves forward, then lifts and swings ahead.
+   Legs follow the lateral-sequence gait (hind-near, front-near, hind-far, front-far, a quarter cycle apart). u = gait cycle 0..1 */
+function gaitFoot(u, S, lift) {
+  const p = ((u % 1) + 1) % 1, B = 0.62;
+  if (p < B) return [S / 2 - S * (p / B), 0];                                   // stance: foot is fixed on the ground, so it moves back relative to the body
+  const q = (p - B) / (1 - B), e = q * q * (3 - 2 * q);                          // swing: eased arc forward
+  return [-S / 2 + S * e, -lift * Math.sin(Math.PI * q)];
+}
+function gaitLeg(c, hx, hy, u, S, lift, L1, L2, front, col, pawCol, w) {
+  let [fx, fy] = gaitFoot(u, S, lift); fx += hx; const gy = fy;                  // foot on the ground line (y = 0), hip above
+  let dx = fx - hx, dy = gy - hy, d = Math.min(Math.hypot(dx, dy), L1 + L2 - 0.05); const ang = Math.atan2(dy, dx);
+  const a = (d * d + L1 * L1 - L2 * L2) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const k1 = [hx + Math.cos(ang) * a - Math.sin(ang) * hh, hy + Math.sin(ang) * a + Math.cos(ang) * hh], k2 = [hx + Math.cos(ang) * a + Math.sin(ang) * hh, hy + Math.sin(ang) * a - Math.cos(ang) * hh];
+  const mid = hx + Math.cos(ang) * a, pick = front ? (k1[0] < k2[0] ? k1 : k2) : (k1[0] > k2[0] ? k1 : k2);   // elbows point back, knees point forward
+  const kx = pick[0], ky = pick[1];
+  const fxx = hx + Math.cos(ang) * d, fyy = hy + Math.sin(ang) * d;
+  gL(c, hx, hy, kx, ky, col, w); gL(c, kx, ky, fxx, fyy, col, w * 0.78); gE(c, fxx + 0.9, fyy - 0.2, w * 0.9, w * 0.5, pawCol);
+}
 function drawCatGfx(c, x, y, state, fc, ph, t, purr) {
   c.save(); c.translate(x, y); c.scale(fc < 0 ? -1 : 1, 1);
   const OR = '#f0a04b', ST = '#c9772a', WH = '#fff6ea', PK = '#ff8fab', DK = '#3b2a2a';
@@ -626,10 +644,13 @@ function drawCatGfx(c, x, y, state, fc, ph, t, purr) {
   };
   gE(c, 0, 1, state === 'sleep' ? 13 : 11, 3.4, '#00000026');
   if (state === 'walk') {                                                         // trotting in profile
-    const s1 = Math.sin(ph * 1.6), s2 = Math.sin(ph * 1.6 + Math.PI);
-    [[-8, s2, 0.7], [-6, s1, 0.7], [7, s1, 1], [9, s2, 1]].forEach(([lx, sw, sc]) => { const lift = Math.max(0, Math.cos(ph * 1.6 + (sw === s1 ? 0 : Math.PI))) * 2.2; gL(c, lx, -7, lx + sw * 3.6, -1 - lift, sc < 1 ? ST : OR, 2.4); gE(c, lx + sw * 3.6 + 0.8, -0.6 - lift, 2.2, 1.2, WH); });
-    tail(-12, -11, 3, 5); gE(c, 0, -10 + Math.abs(Math.sin(ph * 1.6)) * -0.6, 13, 6.4, OR, '#0002'); gE(c, -2, -12, 8, 2, ST + 'aa'); gE(c, 5, -8, 6, 3.4, WH);
-    head(13, -13, true);
+    const u = ph / 6, bob = Math.sin(u * TAU * 2) * 0.55, nod = Math.sin(u * TAU * 2 + 1.2) * 0.35;
+    gaitLeg(c, -7, -7.5, u + 0.5, 8.5, 2.6, 4.2, 4.2, false, ST, WH, 2.2);         // far legs (darker, behind the body)
+    gaitLeg(c, 8, -7.5, u + 0.75, 8.5, 2.6, 4.2, 4.2, true, ST, WH, 2.2);
+    tail(-12, -11 + bob, 2.4, 3.2); gE(c, 0, -10 + bob, 13, 6.4, OR, '#0002'); gE(c, -2, -12 + bob, 8, 2, ST + 'aa'); gE(c, 5, -8 + bob, 6, 3.4, WH);
+    gaitLeg(c, -7, -7.5, u, 8.5, 2.6, 4.2, 4.2, false, OR, WH, 2.4);                // near legs (in front of the body)
+    gaitLeg(c, 8, -7.5, u + 0.25, 8.5, 2.6, 4.2, 4.2, true, OR, WH, 2.4);
+    head(13, -13 + bob * 0.5 + nod, true);
   } else if (state === 'sleep') {                                                 // curled up
     gE(c, 0, -5, 12.5, 6.4, OR, '#0002'); gE(c, -2, -8, 8, 2, ST + 'aa'); gE(c, -5, -4, 5, 2.4, ST + '99');
     c.strokeStyle = OR; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.arc(0, -4, 11, 0.2, Math.PI * 0.9); c.stroke();
@@ -659,10 +680,13 @@ function drawDogGfx(c, x, y, state, fc, ph, t, happy) {
   };
   gE(c, 0, 1, state === 'sleep' ? 15 : 12.5, 3.6, '#00000026');
   if (state === 'walk') {                                                         // trotting in profile
-    const s1 = Math.sin(ph * 1.5), s2 = -s1;
-    [[-9, s2, 0.8], [-6, s1, 0.8], [8, s1, 1], [11, s2, 1]].forEach(([lx, sw, sc], i) => { const lift = Math.max(0, Math.cos(ph * 1.5 + (sw === s1 ? 0 : Math.PI))) * 2.6; gL(c, lx, -9, lx + sw * 4.4, -1.4 - lift, sc < 1 ? DK : GD, 3); gE(c, lx + sw * 4.4 + 1, -0.8 - lift, 2.6, 1.4, CR); });
-    wag(-13, -15, false); gE(c, 0, -13 - Math.abs(Math.sin(ph * 1.5)) * 0.8, 14.6, 7.2, GD, '#0002'); gE(c, -3, -16, 9, 2.2, DK + '88'); gE(c, 8, -10, 6, 4.2, CR);
-    gL(c, 10, -16, 14, -21, GD, 5.5); head(16, -21, true, true);
+    const u = ph / 7.5, bob = Math.sin(u * TAU * 2) * 0.6, nod = Math.sin(u * TAU * 2 + 1) * 0.5;
+    gaitLeg(c, -8, -10, u + 0.5, 10, 3.2, 5.4, 5.4, false, DK, CR, 3);              // far legs
+    gaitLeg(c, 9, -10, u + 0.75, 10, 3.2, 5.4, 5.4, true, DK, CR, 3);
+    wag(-13, -15 + bob, false); gE(c, 0, -13 + bob, 14.6, 7.2, GD, '#0002'); gE(c, -3, -16 + bob, 9, 2.2, DK + '88'); gE(c, 8, -10 + bob, 6, 4.2, CR);
+    gaitLeg(c, -8, -10, u, 10, 3.2, 5.4, 5.4, false, GD, CR, 3.2);                   // near legs
+    gaitLeg(c, 9, -10, u + 0.25, 10, 3.2, 5.4, 5.4, true, GD, CR, 3.2);
+    gL(c, 10, -16 + bob, 14, -21 + bob * 0.6 + nod, GD, 5.5); head(16, -21 + bob * 0.6 + nod, true, true);
   } else if (state === 'sleep') {                                                 // lying down, head on paws
     gE(c, 0, -5.4, 14, 5.8, GD, '#0002'); gE(c, -4, -8.4, 9, 2, DK + '88'); gE(c, 3, -3.4, 8, 3, CR);
     c.strokeStyle = GD; c.lineWidth = 3.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-13, -4); c.quadraticCurveTo(-19, -3, -17, 2); c.stroke();
