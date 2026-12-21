@@ -49,6 +49,14 @@ const ITEMS = [
   { id: 'pretzel', city: 'ny',    name: 'Soft Pretzel',         e: '🥨', m: 'oven',   cat: 'cake',   lvl: 4,  price: 28, time: 7,  xp: 7 },
   { id: 'cookie',  city: 'ny',    name: 'Giant Cookie',         e: '🍪', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 38, time: 6,  xp: 9 },
   { id: 'drip',    city: 'ny',    name: 'Drip Coffee',          e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 36, time: 4,  xp: 7 },
+  { id: 'elder',   city: 'london', name: 'Elderflower Fizz',    e: '🍹', m: 'juicer', cat: 'juice',  lvl: 3,  price: 26, time: 5,  xp: 5 },
+  { id: 'scone',   city: 'london', name: 'Scones, Jam & Cream', e: '🧁', m: 'oven',   cat: 'cake',   lvl: 4,  price: 38, time: 8,  xp: 8 },
+  { id: 'toffee',  city: 'london', name: 'Sticky Toffee Pudding',e: '🍮', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 44, time: 8,  xp: 10 },
+  { id: 'earl',    city: 'london', name: 'Earl Grey Latte',     e: '🫖', m: 'coffee', cat: 'coffee', lvl: 10, price: 52, time: 6,  xp: 11 },
+  { id: 'rosep',   city: 'dubai', name: 'Rose Pomegranate Juice',e: '🍷', m: 'juicer', cat: 'juice',  lvl: 3,  price: 30, time: 5,  xp: 6 },
+  { id: 'baklava', city: 'dubai', name: 'Pistachio Baklava',   e: '🥮', m: 'oven',   cat: 'cake',   lvl: 4,  price: 44, time: 8,  xp: 9 },
+  { id: 'dates',   city: 'dubai', name: 'Saffron Date Truffles',e: '🌰', m: 'candy',  cat: 'sweet',  lvl: 8,  price: 52, time: 7,  xp: 11 },
+  { id: 'arabic',  city: 'dubai', name: 'Gold Arabic Coffee',  e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 60, time: 6,  xp: 12 },
 ];
 // ---- late-game menu (levels 16-34): more dishes for the old machines, and the level-30 Chocolatier
 ITEMS.push(
@@ -76,6 +84,7 @@ const TOD = {
   lemon: [2, 4, 2], smoothie: [4, 3, 1], cheese: [1, 2, 4], waffle: [4, 3, 2], macaron: [2, 3, 4], shake: [1, 4, 3],
   coco: [2, 4, 2], tart: [2, 3, 3], lolly: [1, 4, 3], cocof: [4, 2, 2], ramune: [2, 4, 3], taiyaki: [2, 3, 3], dango: [1, 3, 4], matcha: [4, 2, 2],
   citron: [3, 4, 2], croissant: [4, 3, 1], crepe: [2, 3, 4], aulait: [4, 2, 2], icedtea: [2, 4, 3], pretzel: [3, 3, 2], cookie: [2, 3, 4], drip: [4, 3, 2],
+  elder: [2, 4, 3], scone: [3, 4, 2], toffee: [1, 2, 4], earl: [4, 3, 2], rosep: [2, 4, 3], baklava: [2, 3, 4], dates: [1, 3, 4], arabic: [4, 2, 3],
 };
 Object.assign(TOD, {
   detox: [4, 3, 1], tiramisu: [1, 3, 4], gelato: [1, 4, 3], affogato: [2, 3, 4], brulee: [1, 2, 4], bubble: [1, 4, 3], macchi: [4, 3, 2], velvet: [1, 3, 4], parfait: [1, 4, 3], churro: [2, 3, 3],
@@ -165,6 +174,8 @@ const CITIES = [
   { id: 'tokyo',  name: 'Sakura Town',  country: 'Japan',      flag: '🇯🇵', lvl: 14, cost: 60000,  inc: 30 },
   { id: 'paris',  name: 'Paris Pâtisserie', country: 'France', flag: '🇫🇷', lvl: 18, cost: 200000, inc: 100 },
   { id: 'ny',     name: 'New York Bites',country: 'USA',       flag: '🇺🇸', lvl: 22, cost: 600000, inc: 280 },
+  { id: 'london', name: 'London Tea Rooms', country: 'UK',       flag: '🇬🇧', lvl: 26, cost: 1500000, inc: 600 },
+  { id: 'dubai',  name: 'Dubai Gold Café',  country: 'UAE',      flag: '🇦🇪', lvl: 30, cost: 4000000, inc: 1500 },
 ];
 
 /* Every city has its own look and price level */
@@ -174,6 +185,8 @@ const CITY_THEME = {
   tokyo: { wall: '#ffdbe9', price: 1.3,  sign: '⛩️' },
   paris: { wall: '#e8defa', price: 1.55, sign: '🗼' },
   ny:    { wall: '#e3e7ec', price: 1.9,  sign: '🗽' },
+  london:{ wall: '#dfe6ee', price: 2.3,  sign: '🎡' },
+  dubai: { wall: '#fbe9c6', price: 3.0,  sign: '🌴' },
 };
 
 /* ---------------------------  STATE  --------------------------- */
@@ -225,6 +238,8 @@ const CITY_SETUP = {                                   // every branch opens wit
   tokyo: { tables: 2, mach: { juicer: 1, oven: 1, candy: 0, coffee: 0 }, motto: 'a tiny taiyaki & tea house' },
   paris: { tables: 3, mach: { juicer: 1, oven: 2, candy: 0, coffee: 0 }, motto: 'a bakery-café with a big oven' },
   ny:    { tables: 3, mach: { juicer: 1, oven: 1, candy: 0, coffee: 0 }, motto: 'a quick diner with a grab-and-go counter' },
+  london:{ tables: 4, mach: { juicer: 1, oven: 2, candy: 0, coffee: 1 }, motto: 'a cosy tea room with a big oven for scones' },
+  dubai: { tables: 4, mach: { juicer: 2, oven: 1, candy: 1, coffee: 1 }, motto: 'a golden café with date sweets and Arabic coffee' },
 };
 function newShop(city) {
   const g = Math.random() < 0.5 ? 'f' : 'm', su = CITY_SETUP[city] || { tables: 2, mach: { juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 } };
@@ -248,7 +263,7 @@ function goTo(id, quiet) {                                        // walk out of
   SHOP_KEYS.forEach(k => { S[k] = nxt[k]; });
   S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0, choco: 0 }, S.mach); S.goods = S.goods || {}; S.lounge = S.lounge || []; S.terrace = S.terrace || 0;
   resetRuntime(); R.ui.plot = null;
-  if (!quiet) { const c = cityNow(); toast(id === 'home' ? '🏠 Back in Sweetville' : `${c.flag} Welcome to your shop in ${c.name}! Prices here are ×${CITY_THEME[id].price}. Open it to start the day.`, 'good'); }
+  if (!quiet) { const c = cityNow(); toast(id === 'home' ? '🏠 Back in Sweetville' : `${c.flag} Welcome to your shop in ${c.name}! Prices here are ×${CITY_THEME[id].price}. Open it to start the day.${vaultOf(id) >= 1 ? ' 💰 There is $' + fmt(Math.round(vaultOf(id))) + ' in its till – press Collect in the Shop tab.' : ''}`, 'good'); }
   render(true); syncBtns();
 }
 const need = lv => 40 * lv + 10 * lv * lv;
@@ -360,6 +375,21 @@ function openShop() {
 }
 const priceOf = it => it.price * tier().price * CITY_THEME[S.at].price * perk(it.cat) * (1 + tipBonus());
 const plotsInc = () => S.plots.reduce((a, p) => a + (p.b ? plotRate(p) : 0), 0);
+/* Offline branches: each branch shop opens and closes on its own schedule (06:00-22:00 real clock, until 24:00 with take-away or drive-in) and stores its takings in a till.
+   The money is only added to your total when you press Collect. The till holds at most VAULT_HOURS of open-time income. */
+const VAULT_HOURS = 6, AWAY_EFF = 0.5;
+const vaultOf = id => ((S.vault = S.vault || {})[id] || 0);
+const vaultTotal = () => CITIES.reduce((a, c) => a + (c.id !== 'home' ? vaultOf(c.id) : 0), 0);
+const branchRate = id => { const c = CITIES.find(x => x.id === id); return c && S.cities[id] ? c.inc * S.cities[id] : 0; };
+const branchClose = id => { const sh = S.shops[id]; return sh && ((sh.take && sh.take.on) || (sh.drive && sh.drive.owned && sh.drive.on)) ? TAKE_CLOSE_H : CLOSE_H; };
+const branchOpenAt = (id, d) => { const h = d.getHours() + d.getMinutes() / 60; return h >= OPEN_H && h < branchClose(id); };
+function vaultAdd(id, amt) { S.vault = S.vault || {}; const before = S.vault[id] || 0; S.vault[id] = Math.min(before + amt, branchRate(id) * VAULT_HOURS * 3600); return S.vault[id] - before; }
+function accrueAway(sec) {                                       // shops keep their opening hours while the game is closed
+  let total = 0; const now = Date.now(), steps = Math.floor(sec / 60);
+  for (let i = 0; i < steps; i++) { const d = new Date(now - (steps - i) * 60000);
+    CITIES.forEach(c => { if (c.id !== 'home' && c.id !== S.at && S.cities[c.id] && branchOpenAt(c.id, d)) { total += vaultAdd(c.id, branchRate(c.id) * 60 * AWAY_EFF); } }); }
+  return total;
+}
 const passiveInc = () => CITIES.reduce((a, c) => a + (c.id !== S.at && S.cities[c.id] && c.inc ? c.inc * S.cities[c.id] : 0), 0);   // the branch you are standing in earns real sales instead
 const fertPrice = () => 6 * (1 + 0.25 * (S.bin.lvl - 1)) * perk('fert');
 const driveUnlocked = () => S.level >= 4 && S.earned >= 1000;
@@ -848,8 +878,7 @@ function updateTruck(dt) {
 const wageTotal = () => Math.round(S.staff.reduce((a, s) => a + wage(s), 0) * S.pace * S.pace);
 function updateEconomy(dt) {
   S.plots.forEach(p => accrue(p, dt));
-  R.passiveAcc += passiveInc() * dt;
-  if (R.passiveAcc >= 1) { const n = Math.floor(R.passiveAcc); R.passiveAcc -= n; gain(n); }
+  { const nowD = new Date(); CITIES.forEach(c => { if (c.id !== 'home' && c.id !== S.at && S.cities[c.id] && branchOpenAt(c.id, nowD)) vaultAdd(c.id, branchRate(c.id) * dt); }); }
   if (R.unpaid > 0) R.unpaid -= dt;
   if (S.open) R.payT -= dt;                                  // wages are only counted on open days
   if (R.payT <= 0) {
@@ -1104,7 +1133,11 @@ function draw() {
     } }); }
   Dr.sort((a, b) => a.y - b.y).forEach(d => d.f());
   // overlays: names, patience, speech bubbles, hints
-  S.staff.forEach(s => { if (!s.run) return; const w = s.run; txt(s.name, w.x, w.y + 36, 10, '#6b4a5a');
+  const nameBoxes = [];                                                  // staff name tags never overlap: a crowded one steps down a line
+  S.staff.filter(s => s.run).sort((a, b) => a.run.x - b.run.x).forEach(s => { const w = s.run, hw = s.name.length * 2.9 + 2; let ny = w.y + 36;
+    for (let k = 0; k < 4 && nameBoxes.some(b => Math.abs(b.x - w.x) < b.hw + hw && Math.abs(b.y - ny) < 10); k++) ny += 10;
+    nameBoxes.push({ x: w.x, y: ny, hw }); w.nameY = ny; });
+  S.staff.forEach(s => { if (!s.run) return; const w = s.run; txt(s.name, w.x, w.nameY || w.y + 36, 10, '#6b4a5a');
     if (w.ring > 0) { w.ring -= 1 / 60; if (s.role === 'cashier') txt('💵 ka-ching', w.x + 4, w.y - 38 - (1.4 - w.ring) * 6, 10, '#2b8a3e'); }
     if (w.state === 'taking') txt(s.role === 'chef' ? '🍳' : s.role === 'cashier' ? '🧾' : '📝', w.x + 14, w.y - 24, 14); if (w.trash) { emo('🍽️', w.x - 16, w.y - 18, 14); txt('×' + w.trash, w.x - 16, w.y - 6, 10, '#c92a2a'); } });
   { const P = R.player; ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 33, 30, 13); txt('YOU', P.x, P.y + 39, 10, '#fff');
@@ -1314,6 +1347,8 @@ const A = {
   demolish: () => { const p = S.plots[R.ui.plot]; if (confirm('Demolish this building? (no refund)')) { p.b = null; p.lvl = 0; } },
   deco: id => { const d = DECOR.find(x => x.id === id); if ((S.deco[id] || 0) >= d.max) return; if (spend(Math.round(d.cost * Math.pow(1.25, S.deco[id] || 0)))) S.deco[id] = (S.deco[id] || 0) + 1; },
   visit: id => goTo(id),
+  collect: id => { const v = Math.round(vaultOf(id)); if (v < 1) return; S.vault[id] = 0; gain(v); snd('coin'); toast(`💰 Collected $${fmt(v)} from the ${CITIES.find(c => c.id === id).name} till`, 'good'); },
+  collectAll: () => { let t = 0; CITIES.forEach(c => { if (c.id !== 'home') { const v = Math.round(vaultOf(c.id)); if (v >= 1) { t += v; S.vault[c.id] = 0; } } }); if (t) { gain(t); snd('coin'); toast(`💰 Collected $${fmt(t)} from all branch tills`, 'good'); } },
   goHome: () => goTo('home'),
   city: id => { const c = CITIES.find(x => x.id === id); if (!S.cities[id]) { if (S.level < c.lvl) return; if (spend(c.cost)) { S.cities[id] = 1; toast(`🌍 Opened a shop in ${c.name}!`, 'lv'); } } else if (S.cities[id] < 5 && spend(Math.round(c.cost * 0.6 * Math.pow(1.8, S.cities[id])))) S.cities[id]++; },
 };
@@ -1364,6 +1399,7 @@ const $$ = n => '$' + fmt(n);
 function pShop() {
   let h = `<h3>🏗️ ${S.at === 'home' ? 'Your Shop' : cityNow().flag + ' ' + cityNow().name + ' shop'}</h3>`;
   const n = TIERS[S.tier];
+  if (S.at !== 'home' && vaultOf(S.at) >= 1) h += `<div class="card"><div class="ic">💰</div><div class="tx"><b>Till: $${fmt(Math.round(vaultOf(S.at)))}</b><small>Takings stored while you were away – add them to your total.</small></div>${btn('Collect', 'collect', S.at, undefined, 'sm')}</div>`;
   h += `<div class="card"><div class="ic">${tier().sign}</div><div class="tx"><b>${tier().name}</b>
     <small>Tables ${S.tables}/${tier().tables} (${S.tables * 4 + S.lounge.length * 2 + S.terrace * 6} seats) · Prices ×${tier().price} · Customers ×${tier().rate} · Staff ≤ ${tier().staff}</small></div>
     ${btn('+ Table ' + $$(Math.round(60 * Math.pow(1.6, S.tables))), 'buyTable', undefined, Math.round(60 * Math.pow(1.6, S.tables)), S.tables >= tier().tables ? 'ghost' : '')}</div>`;
@@ -1472,14 +1508,15 @@ function pDeco() {
   return h;
 }
 function pMap() {
-  let h = `<h3>🗺️ World Map</h3><small>Open a branch, then <b>visit</b> it and run it yourself: every city has its own tables, machines, staff and clock, and pays higher prices. While you are away a manager earns passive income.</small>`;
+  let h = `<h3>🗺️ World Map</h3><small>Open a branch, then <b>visit</b> it and run it yourself: every city has its own tables, machines, staff and clock, and pays higher prices. Each branch opens and closes by itself (<b>06:00–22:00</b>, until <b>24:00</b> if it has take-away or drive-in) and keeps its takings in a till – even while the game is closed. Press <b>Collect</b> to add them to your total (a till holds ${VAULT_HOURS} hours of sales).</small>`;
+  if (vaultTotal() >= 1) h += `<div class="card"><div class="ic">💰</div><div class="tx"><b>All tills: $${fmt(Math.round(vaultTotal()))}</b><small>Waiting to be collected from your branches.</small></div>${btn('Collect all', 'collectAll', undefined, undefined, 'sm')}</div>`;
   CITIES.forEach(c => {
     const l = S.cities[c.id], here = S.at === c.id, price = CITY_THEME[c.id].price;
     if (c.id === 'home') { h += `<div class="card"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b><small>Your flagship city · prices ×${price}</small></div>${here ? '<span class="pill">YOU ARE HERE</span>' : btn('Go home', 'goHome', undefined, undefined, 'sm')}</div>`; return; }
     const up = Math.round(c.cost * 0.6 * Math.pow(1.8, l || 1));
     const su = CITY_SETUP[c.id], sp = CITY_MENU(c.id).map(i => i.e + ' ' + i.name).join(' · ');
-    h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>🏪 Opens as ${su ? su.motto : 'a branch'} · 🍴 Local specials: ${sp}</small><small>${l ? 'Manager L' + l + ' · earns ' + $$(c.inc * l) + '/s while you are away' : 'Needs level ' + c.lvl + ' · away income ' + $$(c.inc) + '/s'} · prices ×${price}</small></div>
-      <div style="display:flex;flex-direction:column;gap:4px">${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : (here ? '<span class="pill">YOU ARE HERE</span>' : btn('✈ Visit shop', 'visit', c.id, undefined, 'sm')) + (l < 5 ? btn('⬆ Manager ' + $$(up), 'city', c.id, up, 'sm blue') : '<span class="pill">MAX</span>')}</div></div>`;
+    h += `<div class="card ${!l && S.level < c.lvl ? 'lock' : ''}"><div class="ic">${c.flag}</div><div class="tx"><b>${c.name}</b> – ${c.country}<small>🏪 Opens as ${su ? su.motto : 'a branch'} · 🍴 Local specials: ${sp}</small><small>${l ? 'Manager L' + l + ' · earns ' + $$(c.inc * l) + '/s while open' : 'Needs level ' + c.lvl + ' · away income ' + $$(c.inc) + '/s'} · prices ×${price}</small>${l ? (here ? '' : `<small>${branchOpenAt(c.id, new Date()) ? '🟢 Open now – closes ' + branchClose(c.id) + ':00' : '🌙 Closed – opens 06:00'} · 💰 till $${fmt(Math.round(vaultOf(c.id)))}</small>`) : ''}</div>
+      <div style="display:flex;flex-direction:column;gap:4px">${!l ? btn('Open ' + $$(c.cost), 'city', c.id, c.cost) : (here ? '<span class="pill">YOU ARE HERE</span>' : btn('✈ Visit shop', 'visit', c.id, undefined, 'sm') + (vaultOf(c.id) >= 1 ? btn('💰 Collect', 'collect', c.id, undefined, 'sm') : '')) + (l < 5 ? btn('⬆ Manager ' + $$(up), 'city', c.id, up, 'sm blue') : '<span class="pill">MAX</span>')}</div></div>`;
   });
   return h;
 }
@@ -1509,7 +1546,8 @@ function hud() {
   $('#pace').value = S.pace * 100; $('#paceV').textContent = Math.round(S.pace * 100) + '%';
   const away = Math.min((Date.now() - S.t) / 1000, 7200);
   if (away > 60) S.plots.forEach(p => accrue(p, away * 0.5));
-  if (away > 60 && passiveInc() > 0) { const g = Math.round(passiveInc() * away * 0.5); gain(g); toast(`Welcome back! Your buildings & branches earned $${fmt(g)} while you were away.`, 'good'); }
+  const awayLong = Math.min((Date.now() - S.t) / 1000, 48 * 3600);
+  if (awayLong > 60) { const v = accrueAway(awayLong); if (v > 1) toast(`🌙 Welcome back! Your branch shops kept their opening hours and stored $${fmt(Math.round(v))} in their tills – open the 🗺️ Map tab and press Collect.`, 'good'); }
   render(true); syncBtns();
   let last = performance.now(), rt = 0, st = 0, gt = 0;
   function frame(now) {
