@@ -476,6 +476,29 @@ const FONT = s => `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji
 function emo(t, x, y, s = 26) { ctx.font = FONT(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
 function txt(t, x, y, s = 12, col = '#4a3340', al = 'center') { ctx.font = `700 ${s}px "Segoe UI",sans-serif`; ctx.fillStyle = col; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y); }
 function bar(x, y, w, p, col) { ctx.fillStyle = '#0003'; ctx.fillRect(x - w / 2, y, w, 4); ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, p)), 4); }
+/* Serving visuals: juices in a cup with the fruit on it, salads in a bowl, everything else on a plate */
+const CUP = { orange: ['#ffa94d', '🍊'], apple: ['#f6d55c', '🍎'], mixed: ['#ff7aa2', '🍍'] };
+function drawItem(it, x, y, size = 24) {
+  const k = size / 22;
+  if (CUP[it.id]) {                                    // juice cup + straw + fruit icon
+    const [col, fruit] = CUP[it.id];
+    ctx.strokeStyle = '#e03131'; ctx.lineWidth = 2.5 * k; ctx.beginPath(); ctx.moveTo(x + 2 * k, y - 4 * k); ctx.lineTo(x + 6 * k, y - 15 * k); ctx.stroke();
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 9 * k, y - 9 * k); ctx.lineTo(x + 9 * k, y - 9 * k); ctx.lineTo(x + 6.5 * k, y + 11 * k); ctx.lineTo(x - 6.5 * k, y + 11 * k); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffffffdd'; ctx.lineWidth = 1.8 * k; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 10 * k, y - 11 * k, 20 * k, 3 * k);
+    emo(fruit, x, y + 2 * k, 11 * k); return;
+  }
+  if (it.id === 'salad' || it.id === 'saladic') {      // fruit salad bowl (with ice-cream scoop)
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#d9a37b'; ctx.lineWidth = 1.5 * k;
+    ctx.beginPath(); ctx.ellipse(x, y + 1 * k, 12 * k, 10 * k, 0, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+    emo('🍓', x - 4 * k, y - 3 * k, 10 * k); emo('🍇', x + 5 * k, y - 2 * k, 9 * k);
+    if (it.id === 'saladic') { ctx.fillStyle = '#ffe3ec'; ctx.beginPath(); ctx.arc(x, y - 8 * k, 6 * k, 0, 7); ctx.fill(); ctx.strokeStyle = '#ff8fab'; ctx.stroke(); }
+    return;
+  }
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#d9a37b'; ctx.lineWidth = 1.2 * k;
+  ctx.beginPath(); ctx.ellipse(x, y + 9 * k, 13 * k, 5 * k, 0, 0, 7); ctx.fill(); ctx.stroke();
+  emo(it.e, x, y, size * 0.85);
+}
 function draw() {
   const T = tier(), tm = performance.now() / 1000;
   ctx.clearRect(0, 0, W, H);
@@ -518,15 +541,15 @@ function draw() {
   // take-away counter
   ctx.fillStyle = S.take.on ? '#c99a6b' : '#b9b0a8'; ctx.fillRect(585, 262, 52, 26); emo('🛍️', 611, 275, 20); txt(S.take.on ? 'TAKE-AWAY' : 'CLOSED', 611, 296, 9, '#8a5a2b');
   // ready items
-  R.ready.forEach(r => emo(r.item.e, r.x, r.y, 22));
+  R.ready.forEach(r => drawItem(r.item, r.x, r.y, 26));
   // staff (non-waiters first)
-  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); if (w.carry) emo(w.carry.e, w.x + 14, w.y - 12, 16); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
+  S.staff.forEach(s => { if (!s.run) return; const w = s.run; const bob = Math.sin(tm * 6 + s.id) * (w.state === 'idle' ? 0 : 2); emo(ROLES[s.role].e, w.x, w.y + bob, 28); txt(s.name, w.x, w.y + 20, 10, '#6b4a5a'); if (w.carry) drawItem(w.carry, w.x + 16, w.y - 12, 18); if (w.state === 'taking') emo('📝', w.x + 14, w.y - 12, 16); });
   // you
   { const P = R.player, pu = 1 + Math.sin(tm * 5) * 0.12;
     ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 20 * pu, 9 * pu, 0, 0, 7); ctx.stroke();
     ctx.fillStyle = '#ff6b9d44'; ctx.beginPath(); ctx.ellipse(P.x, P.y + 16, 18, 8, 0, 0, 7); ctx.fill();
     emo(P.face, P.x, P.y, 36); ctx.fillStyle = '#d6336c'; ctx.fillRect(P.x - 15, P.y + 26, 30, 13); txt('YOU', P.x, P.y + 32, 10, '#fff');
-    if (P.carry) emo(P.carry.item.e, P.x + 18, P.y - 16, 22);
+    if (P.carry) drawItem(P.carry.item, P.x + 20, P.y - 16, 22);
     // bouncing arrow over what to do next
     const tg = P.carry ? P.carry.cust : (R.custs.find(c => c.state === 'needOrder') || R.ready[0]);
     if (tg) emo('👇', tg.x, tg.y - (tg.cust ? 22 : 58) + Math.sin(tm * 7) * 5, 22); }
