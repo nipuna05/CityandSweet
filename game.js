@@ -22,11 +22,23 @@ const ITEMS = [
   { id: 'candy',  name: 'Rainbow Candy',        e: '🍬', m: 'candy',  cat: 'sweet', lvl: 9,  price: 38, time: 7,  xp: 11 },
   { id: 'sundae', name: 'Ice Cream Sundae',     e: '🍨', m: 'candy',  cat: 'sweet', lvl: 11, price: 55, time: 9,  xp: 15 },
   { id: 'split',  name: 'Banana Split',         e: '🍧', m: 'candy',  cat: 'sweet', lvl: 13, price: 72, time: 11, xp: 20 },
+  { id: 'espresso', name: 'Espresso',           e: '☕', m: 'coffee', cat: 'coffee', lvl: 10, price: 34, time: 5,  xp: 10 },
+  { id: 'iced',   name: 'Iced Coffee',          e: '🧋', m: 'coffee', cat: 'coffee', lvl: 11, price: 42, time: 6,  xp: 12 },
+  { id: 'cappu',  name: 'Cappuccino',           e: '☕', m: 'coffee', cat: 'coffee', lvl: 12, price: 52, time: 8,  xp: 14 },
+  { id: 'mocha',  name: 'Choco Mocha',          e: '☕', m: 'coffee', cat: 'coffee', lvl: 14, price: 64, time: 9,  xp: 17 },
 ];
+/* What people feel like at different times of day: [breakfast 6-11, lunch/afternoon 11-16, evening 16-22] */
+const TOD = {
+  orange: [3, 3, 1], apple: [3, 2, 1], vanilla: [2, 2, 2], salad: [3, 3, 1], choco: [1, 2, 3], mixed: [2, 3, 2], berry: [1, 2, 3], saladic: [2, 2, 2],
+  donut: [3, 2, 2], candy: [1, 2, 3], sundae: [0.5, 3, 3], split: [0.5, 2, 3], espresso: [4, 2, 1], iced: [1, 4, 2], cappu: [4, 2, 2], mocha: [2, 2, 4],
+};
+const PERIODS = [{ n: 'Breakfast', t: 'BREAKFAST', e: '🌅' }, { n: 'Lunch & afternoon', t: 'LUNCH', e: '☀️' }, { n: 'Evening treats', t: 'EVENING', e: '🌇' }];
+const OPEN_H = 6, CLOSE_H = 22;
 const MACH = {
-  juicer: { name: 'Juice & Fruit Bar', e: '🧃', unlock: 1, cost: 0,   x: 70 },
-  oven:   { name: 'Oven',        e: '♨️', unlock: 2, cost: 150, x: 190 },
-  candy:  { name: 'Dessert Maker', e: '🍨', unlock: 8, cost: 900, x: 310 },
+  juicer: { name: 'Juice & Fruit Bar', e: '🧃', unlock: 1, cost: 0,   x: 40 },
+  oven:   { name: 'Oven',        e: '♨️', unlock: 2, cost: 150, x: 136 },
+  candy:  { name: 'Dessert Maker', e: '🍨', unlock: 8, cost: 900, x: 232 },
+  coffee: { name: 'Coffee Bar',  e: '☕', unlock: 10, cost: 1800, x: 328 },
 };
 const TIERS = [
   { name: 'Tiny Stall',   cost: 0,     lvl: 1,  tables: 3,  price: 1.00, rate: 1.0,  pat: 1.0,  staff: 3,  wall: '#ffd8e4', sign: '🎪' },
@@ -83,7 +95,8 @@ function freshState() {
   return {
     money: 120, xp: 0, level: 1, rating: 4.0, earned: 0, served: 0,
     tier: 1, tables: 2,
-    mach: { juicer: 1, oven: 0, candy: 0 },
+    mach: { juicer: 1, oven: 0, candy: 0, coffee: 0 },
+    clock: 6 * 60 + 30, day: 1,
     staff: [{ id: 1, role: 'waiter', name: 'Mia', g: 'f', lvl: 1, trait: 'none', served: 0 }],
     nextId: 2,
     drive: { owned: false, on: true, throttle: 1, lvl: 1 },
@@ -95,6 +108,7 @@ function freshState() {
   };
 }
 let S = load();
+S.mach = Object.assign({ juicer: 1, oven: 0, candy: 0, coffee: 0 }, S.mach); if (typeof S.clock !== 'number') S.clock = 390; if (!S.day) S.day = 1;
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -132,6 +146,25 @@ const machSlots = l => 1 + Math.floor((l - 1) / 3);
 const machSpeed = l => (1 + 0.25 * (l - 1)) * chefMult() * S.pace * (R.unpaid > 0 ? 0.7 : 1);
 const machUpCost = (k, l) => Math.round((MACH[k].cost || 80) * Math.pow(1.8, l));
 const unlockedItems = () => ITEMS.filter(i => S.level >= i.lvl && S.mach[i.m] > 0);
+/* ---- clock: 1 game hour ≈ 25 s while open; the night is fast-forwarded ---- */
+const hourNow = () => S.clock / 60;
+const isOpen = () => hourNow() >= OPEN_H && hourNow() < CLOSE_H;
+const periodNow = () => { const h = hourNow(); return h < 11 ? 0 : h < 16 ? 1 : 2; };
+const fmtClock = () => { const m = Math.floor(S.clock) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const rushNow = () => { const h = hourNow(); return h < 7 ? 0.7 : h < 10 ? 1.2 : h < 12 ? 0.9 : h < 14.5 ? 1.45 : h < 17 ? 0.9 : h < 20 ? 1.35 : 0.8; };
+const tod = it => (TOD[it.id] || [1, 1, 1])[periodNow()];
+function pickItem(list) {                                   // weighted by what suits the time of day
+  list = list || unlockedItems(); const tot = list.reduce((a, i) => a + tod(i), 0); let r = Math.random() * tot;
+  for (const i of list) { r -= tod(i); if (r <= 0) return i; } return list[list.length - 1];
+}
+function updateClock(dt) {
+  const was = isOpen();
+  S.clock += dt * (was ? 2.4 : 14);
+  if (S.clock >= 1440) { S.clock -= 1440; S.day++; }
+  const now = isOpen();
+  if (was && !now) { R.custs.filter(c => c.state === 'queue').forEach(c => leave(c, false)); toast(`🌙 The shop is closed for the night – it opens again at ${String(OPEN_H).padStart(2, '0')}:00`, 'good'); }
+  if (!was && now) toast(`🌅 Good morning! Day ${S.day} – the shop is open. Fresh ${PERIODS[0].n.toLowerCase()} menu!`, 'good');
+}
 const priceOf = it => it.price * tier().price * perk(it.cat) * (1 + tipBonus());
 const passiveInc = () => S.plots.reduce((a, p) => a + (p.b ? BUILD[p.b].inc * (1 + 0.6 * (p.lvl - 1)) : 0), 0) +
   CITIES.reduce((a, c) => a + (S.cities[c.id] && c.inc ? c.inc * S.cities[c.id] : 0), 0);
@@ -245,7 +278,7 @@ function spawnGroup() {
   if (S.take.on && Math.random() < S.take.mix) {
     const used = R.custs.filter(c => c.takeaway && c.alive).map(c => c.slot), slot = [0, 1, 2].find(i => !used.includes(i));
     if (slot !== undefined) {
-      R.custs.push({ x: -24, y: 315, tx: TK.x, ty: TK.y + slot * 30, state: 'walkTake', takeaway: true, slot, group: R.gid++, item: pick(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
+      R.custs.push({ x: -24, y: 315, tx: TK.x, ty: TK.y + slot * 30, state: 'walkTake', takeaway: true, slot, group: R.gid++, item: pickItem(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
                      pat: 90 * tier().pat, maxPat: 90 * tier().pat, seat: null, claimed: null, eat: 0 });
       return 1;
     }
@@ -254,7 +287,7 @@ function spawnGroup() {
   if (R.custs.filter(c => c.state === 'queue').length + n > 6) return 0;
   const g = R.gid++;
   for (let k = 0; k < n; k++) {
-    R.custs.push({ x: -24 - k * 20, y: 315, tx: QX, ty: QY, state: 'queue', group: g, item: pick(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
+    R.custs.push({ x: -24 - k * 20, y: 315, tx: QX, ty: QY, state: 'queue', group: g, item: pickItem(items), look: randomLook(), spd: rnd(0.9, 1.15), face: '🧑', alive: true,
                    pat: 100 * tier().pat, maxPat: 100 * tier().pat, seat: null, claimed: null, eat: 0 });
   }
   return n;
@@ -310,7 +343,7 @@ function updateCustomers(dt) {
         if (c.eat <= 0) {
           sale(c, 1); c.rounds = (c.rounds || 0) + 1;
           if (c.rounds < 3 && Math.random() < 0.2 + 0.06 * S.rating) {   // happy guests may order another round and stay seated
-            c.item = pick(unlockedItems()); c.state = 'needOrder'; c.claimed = null; c.pat = c.maxPat * 0.75; float(c.x, c.y - 34, '😋 more!');
+            c.item = pickItem(); c.state = 'needOrder'; c.claimed = null; c.pat = c.maxPat * 0.75; float(c.x, c.y - 34, '😋 more!');
           } else leave(c, false);
         }
         break;
@@ -504,7 +537,7 @@ function staticStaffTick(s, dt) {
   const ms = Object.keys(MACH);
   const owned = ms.filter(m => S.mach[m]);
   const i = staffBy(s.role).indexOf(s);
-  if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + (m === 'candy' ? 36 : 60) + Math.floor(i / owned.length) * 22; w.y = 96; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
+  if (s.role === 'chef') { const m = owned[i % owned.length]; w.x = MACH[m].x + (m === 'coffee' ? -48 : 48) + Math.floor(i / owned.length) * (m === 'coffee' ? -20 : 20); w.y = 96; w.state = R.jobs.some(j => j.item.m === m && j.active) ? 'taking' : 'idle'; }
   else {                                  // take-away crew behind the counter: cashier takes orders, packer checks & hands over
     const isP = s.role === 'packer', hasPacker = staffBy('packer').length > 0;
     w.x = (isP ? 628 : 598) - i * 26; w.y = 236;
@@ -525,13 +558,13 @@ const CAR_X = 696, WIN_Y = 200, CAR_GAP = 74;     // cars use the lane next to t
 const CAR_COLS = ['#e8567a', '#4c6ef5', '#37b24d', '#f59f00', '#9c5ac9', '#16a6b6', '#e8590c', '#ffffff'];
 function updateDrive(dt) {
   const D = S.drive;
-  if (D.owned && D.on && D.throttle > 0) {
+  if (D.owned && D.on && D.throttle > 0 && isOpen()) {
     R.carT -= dt;
     const act = R.cars.filter(c => !c.left).length;
     if (R.carT <= 0) {
       R.carT = rnd(7, 11) / (D.throttle * (1 + 0.25 * (D.lvl - 1)) * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01));
       const items = unlockedItems();
-      if (act < 2 + D.lvl && items.length) R.cars.push({ x: CAR_X, y: 580, item: pick(items), state: 'drive', pat: 80, col: pick(CAR_COLS), driver: randomLook(), ordered: false, ready: false, ht: 0 });
+      if (act < 2 + D.lvl && items.length) R.cars.push({ x: CAR_X, y: 580, item: pickItem(items), state: 'drive', pat: 80, col: pick(CAR_COLS), driver: randomLook(), ordered: false, ready: false, ht: 0 });
     }
   }
   const line = R.cars.filter(c => !c.left);
@@ -668,9 +701,11 @@ function separatePeople(dt) {
 
 /* ---------------------------  MAIN UPDATE  --------------------------- */
 function update(dt) {
+  updateClock(dt);
   R.spawnT -= dt;
+  if (R.spawnT <= 0 && !isOpen()) R.spawnT = 2;
   if (R.spawnT <= 0) {
-    const f = (0.6 + 0.4 * cleanliness()) * tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
+    const f = rushNow() * (0.6 + 0.4 * cleanliness()) * tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
     const n = spawnGroup(); R.spawnT = rnd(3.5, 6) * Math.max(1, n * 0.8) / f;
   }
   updatePlayer(dt); updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateTruck(dt); updateEconomy(dt);
@@ -783,14 +818,15 @@ function draw() {
   drawFront();
   emo(T.sign, 40, 22, 28); txt(T.name + ' – Lv ' + S.level, 330, 22, 16, '#d6336c');
   // kitchen: menu board + machines
-  drawMenuBoard(ctx, unlockedItems().slice(-4).map(i => ({ it: i, price: Math.round(priceOf(i)) })));
+  drawMenuBoard(ctx, unlockedItems().sort((a, b) => tod(b) - tod(a) || b.price - a.price).slice(0, 4).map(i => ({ it: i, price: Math.round(priceOf(i)) })), PERIODS[periodNow()].t);
+  drawWallClock(548, 21, 14, tm);
   for (const [k, m] of Object.entries(MACH)) {
     const lv = S.mach[k], q = R.jobs.filter(j => j.item.m === k), act = q.filter(j => j.active);
     ctx.globalAlpha = lv ? 1 : 0.3; drawMachineGfx(ctx, k, m.x, 84, lv, act.length > 0, tm); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#000000aa'; ctx.fillRect(m.x - 31, 112, 62, 12); txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts' })[k] + (lv ? ' L' + lv : ''), m.x, 118, 9, '#ffffff');
+    ctx.fillStyle = '#000000aa'; ctx.fillRect(m.x - 31, 112, 62, 12); txt(({ juicer: 'Juice Bar', oven: 'Oven', candy: 'Desserts', coffee: 'Coffee' })[k] + (lv ? ' L' + lv : ''), m.x, 118, 9, '#ffffff');
     if (!lv) { txt('🔒 Lv ' + m.unlock, m.x, 84, 12, '#5b3a1e'); continue; }
     act.forEach((j, i) => bar(m.x, 40 - i * 6, 60, j.prog / j.item.time, '#37b24d'));
-    if (q.length) { ctx.fillStyle = '#e03131'; ctx.beginPath(); ctx.arc(m.x + 38, 52, 9, 0, 7); ctx.fill(); txt(q.length, m.x + 38, 52, 11, '#fff'); }
+    if (q.length) { ctx.fillStyle = '#e03131'; ctx.beginPath(); ctx.arc(m.x + 28, 52, 9, 0, 7); ctx.fill(); txt(q.length, m.x + 28, 52, 11, '#fff'); }
   }
   drawTakeCounter(ctx, S.take.on, tm);
   // chairs + empty-table hints
@@ -869,11 +905,41 @@ function draw() {
     } else if (T2.state === 'arrive') txt('Fertilizer buyer', T2.x, T2.y - 54, 10, '#fff');
   }
   drawParticles(tm);
+  drawSkyTint();
   if (ctx.createRadialGradient) {                                          // soft vignette
     const g = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.45, W * 0.45, H * 0.5, W * 0.75);
     if (g && g.addColorStop) { g.addColorStop(0, 'rgba(60,20,40,0)'); g.addColorStop(1, 'rgba(60,20,40,0.22)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   }
   R.fx.forEach(f => { ctx.globalAlpha = Math.max(0, 1 - f.t / 1.4); txt(f.txt, f.x, f.y, 15, f.col); ctx.globalAlpha = 1; });
+}
+
+/* wall clock + day/night tint */
+function drawWallClock(x, y, r, tm) {
+  ctx.fillStyle = '#5b3a1e'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fffdf5'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, l = i % 3 ? 2 : 3.6; ctx.beginPath(); ctx.moveTo(x + Math.sin(a) * (r - 1), y - Math.cos(a) * (r - 1)); ctx.lineTo(x + Math.sin(a) * (r - 1 - l), y - Math.cos(a) * (r - 1 - l)); ctx.stroke(); }
+  const m = S.clock % 60, h = (S.clock / 60) % 12, ha = h * Math.PI / 6, ma = m * Math.PI / 30;
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#3b2a33'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(ha) * r * 0.5, y - Math.cos(ha) * r * 0.5); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(ma) * r * 0.78, y - Math.cos(ma) * r * 0.78); ctx.stroke();
+  ctx.fillStyle = '#d6336c'; ctx.beginPath(); ctx.arc(x, y, 1.7, 0, 7); ctx.fill();
+}
+function skyTint() {                                             // [r, g, b, alpha] for the current hour
+  const h = hourNow(), lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+  if (h < 5) return [10, 20, 70, 0.34];
+  if (h < 7) return [lerp(10, 255, (h - 5) / 2), lerp(20, 170, (h - 5) / 2), lerp(70, 110, (h - 5) / 2), lerp(0.34, 0, (h - 5) / 2)];
+  if (h < 17) return [0, 0, 0, 0];
+  if (h < 19.5) return [255, 140, 60, lerp(0, 0.13, (h - 17) / 2.5)];
+  if (h < 22) return [lerp(255, 10, (h - 19.5) / 2.5), lerp(140, 20, (h - 19.5) / 2.5), lerp(60, 70, (h - 19.5) / 2.5), lerp(0.13, 0.3, (h - 19.5) / 2.5)];
+  return [10, 20, 70, 0.34];
+}
+function drawSkyTint() {
+  const [r, g, b, a] = skyTint();
+  if (a > 0.005) { ctx.fillStyle = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${a.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+  if (!isOpen()) {                                               // hanging CLOSED sign at the front door
+    ctx.fillStyle = '#5b3a1e'; ctx.fillRect(DOOR.x - 40, 414, 80, 32); ctx.fillStyle = '#fff3d6'; ctx.fillRect(DOOR.x - 37, 417, 74, 26);
+    txt('🌙 CLOSED', DOOR.x, 425, 11, '#c92a2a'); txt('opens ' + String(OPEN_H).padStart(2, '0') + ':00', DOOR.x, 437, 8.5, '#6b4a5a');
+  }
 }
 
 /* ---------------------------  INPUT  --------------------------- */
@@ -959,9 +1025,10 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]
 $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#paceV').textContent = e.target.value + '%'; });
 function syncBtns() {
   $('#sound').textContent = S.mute ? '🔇' : '🔊';
+  { const op = isOpen(), pr = PERIODS[periodNow()]; $('#clock').innerHTML = `${op ? pr.e : '🌙'} <b>${fmtClock()}</b> · Day ${S.day} · ${op ? pr.n : 'Closed – opens ' + String(OPEN_H).padStart(2, '0') + ':00'}`; $('#clock').className = 'stat clock' + (op ? '' : ' shut'); }
   $('#daily').style.display = dailyReady() ? '' : 'none';
   const P = R.player, need1 = R.custs.some(c => c.state === 'needOrder');
-  $('#hint').textContent = P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
+  $('#hint').textContent = !isOpen() ? '🌙 The shop is closed for the night – staff tidy up while time flies until morning (open 06:00–22:00).' : P.carry ? `You are carrying ${P.carry.item.e} ${P.carry.item.name} – walk to the customer waiting for it 👇`
     : P.trash ? `You are carrying ${P.trash} dirty dish(es) – take them to the 🗑️ bin at the back of the shop.`
     : R.dirty.length >= 2 ? 'Tables are getting messy – walk over the 🍽️ icons to collect dishes, then dump them in the bin (messy shop = fewer customers).'
     : need1 ? 'Walk up to a customer with a 🔔 bubble to take their order (waiters help too).'
@@ -1004,7 +1071,7 @@ function pShop() {
     const c = machUpCost(k, l);
     h += `<div class="card"><div class="ic">${m.e}</div><div class="tx"><b>${m.name} L${l}</b><small>Speed ×${machSpeed(l).toFixed(2)} · ${machSlots(l)} parallel slot(s)</small></div>${l < 9 ? btn('⬆ ' + $$(c), 'upMach', k, c) : '<span class="pill">MAX</span>'}</div>`;
   }
-  h += `<h3>📋 Menu</h3><div class="row">`;
+  h += `<h3>📋 Menu</h3><small>🕒 Open ${String(OPEN_H).padStart(2, '0')}:00–${CLOSE_H}:00 · right now people want <b>${PERIODS[periodNow()].n.toLowerCase()}</b> – the menu board shows the best sellers.</small><div class="row">`;
   ITEMS.forEach(i => { const ok = S.level >= i.lvl && S.mach[i.m]; h += `<span class="pill" style="opacity:${ok ? 1 : .45}">${i.e} ${i.name} ${ok ? $$(Math.round(priceOf(i))) : '🔒L' + i.lvl}</span>`; });
   return h + '</div>';
 }

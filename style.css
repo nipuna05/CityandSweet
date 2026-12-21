@@ -79,3 +79,5 @@ h3{display:flex;align-items:center;gap:6px;border-bottom:2px dotted #ffd0dd;padd
 .chip.warn{background:#fff3bf;border-color:#ffd43b;animation:pulse 1s infinite alternate}
 .chip.warn b{color:#e03131}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+
+.clock{font-variant-numeric:tabular-nums;white-space:nowrap}.clock b{color:#d6336c}.clock.shut{background:#e7ecff;color:#3b4a8a}
