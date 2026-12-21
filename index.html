@@ -16,12 +16,15 @@
   <div class="stat" title="City beauty boosts customers">🌸 <b id="beauty">0</b></div>
   <label class="stat" title="Work pace: slower = cheaper wages, faster = more output but higher wages">⚙️ Pace
     <input type="range" id="pace" min="50" max="150" value="100" step="5"> <b id="paceV">100%</b></label>
+  <button id="daily" class="b sm" style="background:#f59f00">🎁 Daily reward</button>
+  <button id="sound" class="b sm ghost">🔊</button>
   <button id="share" class="b sm">📣 Share</button>
   <button id="reset" class="b sm ghost">Reset</button>
 </header>
 <main>
   <section id="stage">
     <canvas id="cv" width="800" height="500"></canvas>
+    <div id="goal" style="font-weight:700;color:#d6336c;padding:6px 10px;background:#fff;border-radius:10px"></div>
     <div id="hint">Tip: tap a customer's 🔔 bubble to take the order, tap a finished item on the counter to serve it.</div>
   </section>
   <aside id="panel">

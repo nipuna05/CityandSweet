@@ -82,7 +82,7 @@ function freshState() {
     plots: Array.from({ length: 12 }, () => ({ own: false, b: null, lvl: 0 })),
     deco: {},
     cities: { home: 1 },
-    pace: 1, t: Date.now(),
+    pace: 1, t: Date.now(), goal: 0, mute: false, daily: { last: '', streak: 0 },
   };
 }
 let S = load();
@@ -125,6 +125,56 @@ const fertPrice = () => 6 * (1 + 0.25 * (S.bin.lvl - 1)) * perk('fert');
 const driveUnlocked = () => S.level >= 4 && S.earned >= 1000;
 const binUnlocked = () => S.level >= 3;
 
+/* ---------------------------  SOUND (synthesized, no files)  --------------------------- */
+let AC = null;
+function snd(type) {
+  if (S.mute) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const seq = { coin: [[880, .06], [1320, .09]], pop: [[520, .05]], click: [[400, .03]], bad: [[200, .15]],
+                  level: [[523, .1], [659, .1], [784, .1], [1047, .2]] }[type] || [];
+    let t = AC.currentTime;
+    seq.forEach(([f, d]) => {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = type === 'bad' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); t += d * 0.9;
+    });
+  } catch (e) { /* audio not available */ }
+}
+
+/* ---------------------------  GOALS & DAILY REWARD  --------------------------- */
+const GOALS = [
+  { t: 'Serve 5 customers',                 ok: () => S.served >= 5,               r: 50 },
+  { t: 'Reach level 2',                     ok: () => S.level >= 2,                r: 80 },
+  { t: 'Install the Oven (Shop tab)',       ok: () => S.mach.oven > 0,             r: 100 },
+  { t: 'Hire a second employee (Staff tab)',ok: () => S.staff.length >= 2,         r: 120 },
+  { t: 'Upgrade a machine',                 ok: () => S.mach.juicer > 1 || S.mach.oven > 1, r: 150 },
+  { t: 'Reach level 3',                     ok: () => S.level >= 3,                r: 200 },
+  { t: 'Buy the recycle booth (Services)',  ok: () => S.bin.owned,                 r: 250 },
+  { t: 'Buy 3 city decorations',            ok: () => Object.values(S.deco).reduce((a, b) => a + b, 0) >= 3, r: 300 },
+  { t: 'Upgrade the shop to Cozy Shop',     ok: () => S.tier >= 2,                 r: 400 },
+  { t: 'Open the drive-in',                 ok: () => S.drive.owned,               r: 600 },
+  { t: 'Buy a city space (level 5)',        ok: () => S.plots.some(p => p.own),    r: 800 },
+  { t: 'Build your first building',         ok: () => S.plots.some(p => p.b),      r: 1200 },
+  { t: 'Open a branch in another city',     ok: () => Object.keys(S.cities).length > 1, r: 5000 },
+];
+function checkGoals() {
+  const g = GOALS[S.goal];
+  if (g && g.ok()) { S.money += g.r; S.goal++; snd('level'); toast(`🎯 Goal complete: ${g.t}  +$${g.r}`, 'lv'); }
+}
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const dailyReady = () => S.daily.last !== todayStr();
+function claimDaily() {
+  if (!dailyReady()) return;
+  const yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  S.daily.streak = S.daily.last === yest ? S.daily.streak + 1 : 1;
+  S.daily.last = todayStr();
+  const r = 100 * Math.min(S.daily.streak, 7) + S.level * 20;
+  S.money += r; snd('level'); toast(`🎁 Daily reward: +$${r} (day ${S.daily.streak} streak - come back tomorrow for more!)`, 'lv');
+}
+
 /* ---------------------------  SEATS  --------------------------- */
 function rebuildSeats() {
   const old = R.seats; R.seats = [];
@@ -139,11 +189,12 @@ function rebuildSeats() {
 
 /* ---------------------------  UTIL / FX  --------------------------- */
 function toast(msg, cls = '') {
+  if (cls === 'bad') snd('bad');
   const d = document.createElement('div'); d.className = 'toast ' + cls; d.textContent = msg;
   $('#toasts').appendChild(d); setTimeout(() => d.remove(), 3800);
 }
 function float(x, y, txt, col = '#2b8a3e') { R.fx.push({ x, y, txt, col, t: 0 }); }
-function gain(n, x, y) { S.money += n; S.earned += n; if (x !== undefined) float(x, y, '+$' + n.toFixed(n < 10 ? 1 : 0).replace(/\.0$/, '')); }
+function gain(n, x, y) { S.money += n; S.earned += n; if (x !== undefined) snd('coin'); if (x !== undefined) float(x, y, '+$' + n.toFixed(n < 10 ? 1 : 0).replace(/\.0$/, '')); }
 function addXp(n) {
   S.xp += n;
   while (S.xp >= need(S.level)) {
@@ -155,7 +206,7 @@ function addXp(n) {
     if (S.level === 3) unl.push('♻️ Recycle bin available');
     if (S.level === 4) unl.push('🚗 Drive-in (after $1,000 earned)');
     if (S.level === 5) unl.push('🏙️ City spaces unlocked!');
-    toast(`🎉 Level ${S.level}! +$${bonus}` + (unl.length ? ' — ' + unl.join(', ') : ''), 'lv');
+    snd('level'); toast(`🎉 Level ${S.level}! +$${bonus}` + (unl.length ? ' — ' + unl.join(', ') : ''), 'lv');
     R.ui.dirty = 1;
   }
 }
@@ -212,7 +263,7 @@ function updateCustomers(dt) {
 }
 function takeOrder(c) {
   if (c.state !== 'needOrder') return;
-  c.state = 'waiting'; c.claimed = null;
+  c.state = 'waiting'; c.claimed = null; snd('pop');
   R.jobs.push({ id: R.jid++, item: c.item, cust: c, prog: 0, active: false });
 }
 function deliver(c) {
@@ -356,7 +407,7 @@ function update(dt) {
   R.spawnT -= dt;
   if (R.spawnT <= 0) {
     const f = tier().rate * (0.7 + S.rating * 0.08) * (1 + beauty() * 0.01) * perk('crowd');
-    R.spawnT = rnd(4.5, 7.5) / f; spawnCustomer();
+    R.spawnT = rnd(3.5, 6) / f; spawnCustomer();
   }
   updateCustomers(dt); updateKitchen(dt); updateDrive(dt); updateBin(dt); updateEconomy(dt);
   S.staff.forEach(s => (s.role === 'waiter' ? waiterTick(s, dt) : staticStaffTick(s, dt)));
@@ -484,10 +535,18 @@ const A = {
 };
 $('#body').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
-  A[b.dataset.a](b.dataset.k); render(true);
+  snd('click'); A[b.dataset.a](b.dataset.k); render(true);
 });
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { A.tab(b.dataset.k); render(true); } });
 $('#pace').addEventListener('input', e => { S.pace = e.target.value / 100; $('#paceV').textContent = e.target.value + '%'; });
+function syncBtns() {
+  $('#sound').textContent = S.mute ? '🔇' : '🔊';
+  $('#daily').style.display = dailyReady() ? '' : 'none';
+  const g = GOALS[S.goal];
+  $('#goal').textContent = g ? `🎯 Goal ${S.goal + 1}/${GOALS.length}: ${g.t}  (reward $${fmt(g.r)})` : '🏆 All goals complete - keep growing your empire!';
+}
+$('#sound').addEventListener('click', () => { S.mute = !S.mute; syncBtns(); snd('click'); });
+$('#daily').addEventListener('click', () => { claimDaily(); syncBtns(); });
 $('#share').addEventListener('click', () => {
   const t = `🍰 My City & Sweet shop: Level ${S.level}, $${fmt(S.earned)} earned, ${S.served} happy customers, ${S.rating.toFixed(1)}★. Can you beat me?`;
   if (navigator.share) navigator.share({ title: 'City & Sweet', text: t, url: location.href }).catch(() => {});
@@ -615,10 +674,10 @@ function hud() {
   const away = Math.min((Date.now() - S.t) / 1000, 7200);
   if (away > 60 && passiveInc() > 0) { const g = Math.round(passiveInc() * away * 0.5); gain(g); toast(`Welcome back! Your buildings & branches earned $${fmt(g)} while you were away.`, 'good'); }
   render(true);
-  let last = performance.now(), rt = 0, st = 0;
+  let last = performance.now(), rt = 0, st = 0, gt = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    update(dt); draw(); hud();
+    update(dt); draw(); hud(); gt += dt; if (gt > 0.5) { gt = 0; checkGoals(); syncBtns(); }
     rt += dt; if (rt > 0.25) { rt = 0; render(); }
     st += dt; if (st > 5) { st = 0; save(); }
     requestAnimationFrame(frame);
