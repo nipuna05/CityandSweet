@@ -84,7 +84,7 @@ function freshState() {
     plots: Array.from({ length: 12 }, () => ({ own: false, b: null, lvl: 0 })),
     deco: {},
     cities: { home: 1 },
-    pace: 1, t: Date.now(), goal: 0, mute: false, daily: { last: '', streak: 0 },
+    pace: 1, take: { on: true, mix: 0.2 }, t: Date.now(), goal: 0, mute: false, daily: { last: '', streak: 0 },
   };
 }
 let S = load();
@@ -102,6 +102,7 @@ const R = { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT:
             cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
             player: { x: 300, y: 175, tx: null, ty: null, carry: null, face: '🙋' } };
 const QX = 30, QY = 325;
+const TK = { x: 604, y: 305 };   // take-away counter: customers stand at y = TK.y + slot * 30
 
 /* ---------------------------  DERIVED  --------------------------- */
 const tier = () => TIERS[S.tier - 1];
@@ -227,6 +228,14 @@ function rate(good) {
 const FACES = ['🧑', '👩', '👨', '👧', '👦', '🧔', '👵', '🧓', '👱‍♀️', '🧑‍🦱'];
 function spawnGroup() {
   const items = unlockedItems(); if (!items.length) return 0;
+  if (S.take.on && Math.random() < S.take.mix) {
+    const used = R.custs.filter(c => c.takeaway && c.alive).map(c => c.slot), slot = [0, 1, 2].find(i => !used.includes(i));
+    if (slot !== undefined) {
+      R.custs.push({ x: -24, y: 315, tx: TK.x, ty: TK.y + slot * 30, state: 'walkTake', takeaway: true, slot, group: R.gid++, item: pick(items), face: pick(FACES), alive: true,
+                     pat: 90 * tier().pat, maxPat: 90 * tier().pat, seat: null, claimed: null, eat: 0 });
+      return 1;
+    }
+  }
   const n = pick([1, 1, 1, 2, 2, 2, 3, 3, 4]);
   if (R.custs.filter(c => c.state === 'queue').length + n > 6) return 0;
   const g = R.gid++;
@@ -264,18 +273,24 @@ function updateCustomers(dt) {
       case 'eating':
         c.eat -= dt;
         if (c.eat <= 0) {
-          const happy = c.pat > c.maxPat * 0.45;
-          const pay = priceOf(c.item) * (happy ? 1.1 : 1);
-          gain(Math.round(pay * 10) / 10, c.x, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
-          if (S.bin.owned) S.bin.waste += 1;
-          leave(c, false);
+          sale(c, 1); c.rounds = (c.rounds || 0) + 1;
+          if (c.rounds < 3 && Math.random() < 0.2 + 0.06 * S.rating) {   // happy guests may order another round and stay seated
+            c.item = pick(unlockedItems()); c.state = 'needOrder'; c.claimed = null; c.pat = c.maxPat * 0.75; float(c.x, c.y - 34, '😋 more!');
+          } else leave(c, false);
         }
         break;
+      case 'walkTake': if (moveToward(c, c.tx, c.ty, 80, dt)) c.state = 'needOrder'; c.pat -= dt; break;
       case 'leaving': if (moveToward(c, c.tx, c.ty, 90, dt)) c.gone = true; break;
     }
     if (c.alive && c.pat <= 0) leave(c, true);
   });
   R.custs = R.custs.filter(c => !c.gone);
+}
+function sale(c, mult) {
+  const happy = c.pat > c.maxPat * 0.45;
+  const pay = priceOf(c.item) * (happy ? 1.1 : 1) * mult;
+  gain(Math.round(pay * 10) / 10, c.x, c.y - 20); addXp(c.item.xp); S.served++; rate(true);
+  if (S.bin.owned) S.bin.waste += 1;
 }
 function takeOrder(c) {
   if (c.state !== 'needOrder') return;
@@ -284,7 +299,9 @@ function takeOrder(c) {
 }
 function deliver(c) {
   if (!c.alive || c.state !== 'waiting') return;
-  c.state = 'eating'; c.eat = rnd(4, 7); c.claimed = null;
+  c.claimed = null;
+  if (c.takeaway) { sale(c, 0.95); c.bag = true; leave(c, false); return; }   // take-away: pay, grab the bag, go
+  c.state = 'eating'; c.eat = rnd(4, 7);
 }
 
 /* ---------------------------  KITCHEN  --------------------------- */
@@ -498,6 +515,8 @@ function draw() {
     ctx.fillStyle = '#e8b887'; ctx.beginPath(); ctx.ellipse(t.tx, t.ty + 12, 27, 17, 0, 0, 7); ctx.fill();
   });
   for (let i = S.tables; i < T.tables; i++) { const { tx, ty } = tablePos(i); ctx.strokeStyle = '#d9a37b88'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(tx, ty + 12, 27, 17, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); txt('+ table', tx, ty + 12, 10, '#c9a07b'); }
+  // take-away counter
+  ctx.fillStyle = S.take.on ? '#c99a6b' : '#b9b0a8'; ctx.fillRect(585, 262, 52, 26); emo('🛍️', 611, 275, 20); txt(S.take.on ? 'TAKE-AWAY' : 'CLOSED', 611, 296, 9, '#8a5a2b');
   // ready items
   R.ready.forEach(r => emo(r.item.e, r.x, r.y, 22));
   // staff (non-waiters first)
@@ -511,7 +530,8 @@ function draw() {
     emo(c.state === 'leaving' && c.angry ? '😤' : c.face, c.x, c.y, 28);
     ctx.globalAlpha = 1;
     if (c.state === 'eating') emo(c.item.e, c.x, c.y + 20, 16);
-    if (['queue', 'walkSeat', 'needOrder', 'waiting'].includes(c.state)) bar(c.x, c.y - 24, 30, c.pat / c.maxPat, c.pat / c.maxPat > 0.5 ? '#37b24d' : c.pat / c.maxPat > 0.25 ? '#f59f00' : '#e03131');
+    if (c.bag) emo('🛍️', c.x + 14, c.y + 6, 16);
+    if (['queue', 'walkSeat', 'walkTake', 'needOrder', 'waiting'].includes(c.state)) bar(c.x, c.y - 24, 30, c.pat / c.maxPat, c.pat / c.maxPat > 0.5 ? '#37b24d' : c.pat / c.maxPat > 0.25 ? '#f59f00' : '#e03131');
     if (c.state === 'needOrder') { const pulse = 1 + Math.sin(tm * 8) * 0.08; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#ff6b9d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x + 4, c.y - 42, 15 * pulse, 0, 7); ctx.fill(); ctx.stroke(); emo(c.item.e, c.x + 4, c.y - 42, 18); emo('🔔', c.x + 20, c.y - 56, 12); }
     if (c.state === 'waiting') { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(c.x + 4, c.y - 42, 13, 0, 7); ctx.fill(); emo(c.item.e, c.x + 4, c.y - 42, 16); }
   });
@@ -573,6 +593,8 @@ const A = {
   upStaff: id => { const s = S.staff.find(x => x.id == id); if (s && s.lvl < 8 && spend(upCost(s))) { s.lvl++; toast(`${s.name} is now level ${s.lvl}`, 'good'); } },
   fire: id => { const s = S.staff.find(x => x.id == id); if (s && confirm(`Fire ${s.name}?`)) { S.staff = S.staff.filter(x => x !== s); } },
   refresh: () => { if (spend(15)) genCands(); },
+  takeOn: () => { S.take.on = !S.take.on; },
+  takeMix: v => { S.take.mix = +v; },
   buyDrive: () => { if (driveUnlocked() && spend(1500)) { S.drive.owned = true; toast('🚗 Drive-in opened! Orders are made & served automatically.', 'lv'); } },
   driveOn: () => { S.drive.on = !S.drive.on; },
   throttle: v => { S.drive.throttle = +v; },
@@ -655,7 +677,12 @@ function pStaff() {
 }
 function pSvc() {
   const D = S.drive, B = S.bin;
-  let h = `<h3>🚗 Drive-in (automated)</h3>`;
+  let h = `<h3>🛍️ Dine-in &amp; Take-away</h3>
+    <div class="card"><div class="ic">🛍️</div><div class="tx"><b>Take-away counter</b>
+      <small>Take-away guests use their own counter (max 3 waiting) – never your tables – and leave with a bag. Dine-in guests can sit at any table and may order again after finishing. Pays ~5% less, but frees your tables for dine-in groups.</small>
+      <div class="row seg">${[0, 0.2, 0.4, 0.6].map(v => `<button class="${S.take.mix === v ? 'on' : ''}" data-a="takeMix" data-k="${v}">${v * 100}% take-away</button>`).join('')}</div></div>
+      ${btn(S.take.on ? '⏸ Close' : '▶ Open', 'takeOn', undefined, undefined, 'sm ' + (S.take.on ? 'red' : 'green'))}</div>
+    <h3>🚗 Drive-in (automated)</h3>`;
   if (!D.owned) h += `<div class="card ${driveUnlocked() ? '' : 'lock'}"><div class="ic">🚗</div><div class="tx"><b>Drive-in window</b><small>Cars order, machines make it instantly in the queue and it is handed over with <b>no waiters needed</b>. Pays +10%.</small><small>Needs level 4 and $1,000 earned (${$$(S.earned)} so far)</small></div>${btn('$1,500', 'buyDrive', undefined, 1500)}</div>`;
   else {
     const up = Math.round(1200 * Math.pow(2, D.lvl));
