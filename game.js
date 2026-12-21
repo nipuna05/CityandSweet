@@ -894,7 +894,7 @@ function updateEconomy(dt) {
 /* ---------------------------  PLAYER (you)  --------------------------- */
 const keys = {};
 const READY_STAND_Y = 150;
-function layoutReady() { R.ready.forEach((r, i) => { const row = Math.floor(i / 6); r.x = 474 + (i % 6) * 29 + (row % 2 ? 14 : 0); r.y = 79 - row * 10; }); }
+function layoutReady() { const per = S.mach.choco ? 4 : 6, x0 = S.mach.choco ? 536 : 474; R.ready.forEach((r, i) => { const row = Math.floor(i / per); r.x = x0 + (i % per) * 29 + (row % 2 ? 14 : 0); r.y = 79 - row * 10; }); }   // the Chocolatier owns the left part of the pick-up counter
 function updatePlayer(dt) {
   const P = R.player, sp = 125;
   const dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
@@ -1301,7 +1301,7 @@ function genCands() { R.cands = []; ensureCands(); }
 const A = {
   tab: k => { R.ui.tab = k; R.ui.plot = null; R.ui.fire = false; },
   upMach: k => { const l = S.mach[k]; if (l >= machMax()) return; if (spend(machUpCost(k, l))) { S.mach[k]++; toast(`${MACH[k].name} upgraded to L${S.mach[k]}`, 'good'); } },
-  buyMach: k => { if (S.level < MACH[k].unlock) return; if (spend(MACH[k].cost)) { S.mach[k] = 1; toast(`${MACH[k].name} installed!`, 'good'); } },
+  buyMach: k => { if (S.level < MACH[k].unlock) return; if (spend(MACH[k].cost)) { S.mach[k] = 1; layoutReady(); toast(`${MACH[k].name} installed!`, 'good'); } },
   buyLounge: () => {
     if (S.level < LOUNGE_LVL) return toast(`🛋️ The sofa lounge unlocks at level ${LOUNGE_LVL}`, 'bad');
     if (S.terrace >= loungeMax()) return toast(S.tier >= 4 ? 'The terrace is full – both lounges are built' : 'Upgrade to Grand Bistro for room for a second terrace lounge', 'bad');
