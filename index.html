@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City &amp; Sweet – Cake &amp; Juice Bar Tycoon</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">🍰 City &amp; Sweet</div>
+  <div class="stat">💰 <b id="money">0</b></div>
+  <div class="stat">⭐ Lv <b id="lv">1</b>
+    <div class="bar"><i id="xpbar"></i></div><small id="xptxt"></small></div>
+  <div class="stat" title="Customer happiness rating">❤️ <b id="rating">4.0</b></div>
+  <div class="stat" title="City beauty boosts customers">🌸 <b id="beauty">0</b></div>
+  <label class="stat" title="Work pace: slower = cheaper wages, faster = more output but higher wages">⚙️ Pace
+    <input type="range" id="pace" min="50" max="150" value="100" step="5"> <b id="paceV">100%</b></label>
+  <button id="share" class="b sm">📣 Share</button>
+  <button id="reset" class="b sm ghost">Reset</button>
+</header>
+<main>
+  <section id="stage">
+    <canvas id="cv" width="800" height="500"></canvas>
+    <div id="hint">Tip: tap a customer's 🔔 bubble to take the order, tap a finished item on the counter to serve it.</div>
+  </section>
+  <aside id="panel">
+    <nav id="tabs"></nav>
+    <div id="body"></div>
+  </aside>
+</main>
+<div id="toasts"></div>
+<script src="game.js"></script>
+</body>
+</html>
