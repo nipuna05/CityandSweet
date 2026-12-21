@@ -360,7 +360,7 @@ function drawShopBackdrop(c, T, tm) {
   gR(c, 0, 0, 640, 40, T.wall); gR(c, 0, 32, 640, 8, '#00000012');
   // windows with curtains
   [[70, 5], [520, 5]].forEach(([wx, wy]) => {
-    gR(c, wx, wy, 52, 30, '#bfe6ff'); gR(c, wx + 24, wy, 3, 30, '#fff'); gR(c, wx, wy + 13, 52, 3, '#fff'); c.strokeStyle = '#8a5a2b'; c.lineWidth = 3; c.strokeRect(wx, wy, 52, 30);
+    drawWindowView(c, wx, wy, 52, 30, tm); gR(c, wx + 24, wy, 3, 30, '#fff'); gR(c, wx, wy + 13, 52, 3, '#fff'); c.strokeStyle = '#8a5a2b'; c.lineWidth = 3; c.strokeRect(wx, wy, 52, 30);
     gP(c, [[wx - 3, wy - 2], [wx + 12, wy - 2], [wx + 6, wy + 31], [wx - 3, wy + 31]], '#ff8fab99'); gP(c, [[wx + 55, wy - 2], [wx + 40, wy - 2], [wx + 46, wy + 31], [wx + 55, wy + 31]], '#ff8fab99'); gR(c, wx - 5, wy - 4, 62, 3, '#8a5a2b');
   });
   gR(c, 214, 4, 232, 34, '#8a5a2b'); gR(c, 217, 7, 226, 28, '#fff3e0');
@@ -389,10 +389,67 @@ function drawShopBackdrop(c, T, tm) {
   c.save(); c.translate(470, 0);
   gP(c, [[84, 366], [104, 366], [109, 396], [79, 396]], '#8a5a2b'); gP(c, [[86, 369], [102, 369], [106, 393], [82, 393]], '#2f4a3a'); gT(c, 'FRESH', 94, 376, 6.5, '#ffe8a3'); gT(c, 'TODAY!', 94, 385, 6.5, '#ffe8a3'); gC(c, 94, 391, 1.6, '#ff8fab');
   c.restore();
+  // the cat's cushion by the door
+  gE(c, 32, 388, 19, 8.4, '#00000020'); gE(c, 32, 384, 19, 8.4, '#e8567a', '#b83b5e', 1.2); gE(c, 32, 384.5, 14.4, 5.6, '#ffc9dc'); gC(c, 32, 384.4, 2.2, '#e8567a88'); [[-3.6, -3], [0, -4.6], [3.6, -3]].forEach(([dx, dy]) => gC(c, 32 + dx, 384 + dy, 0.9, '#e8567a88'));
   // plants
   drawPlantGfx(c, 24, 152, 1, tm); drawPlantGfx(c, 618, 152, 1, tm); drawPlantGfx(c, 618, 380, 0.9, tm); drawPlantGfx(c, 70, 384, 0.8, tm);
   // upper-tier flair: hanging lamps over every table column
   if (T.tables >= 6) for (const lx of [130, 255, 380, 505]) { gL(c, lx, 134, lx, 146, '#555', 1); gP(c, [[lx - 6, 154], [lx + 6, 154], [lx + 3, 146], [lx - 3, 146]], '#ffd43b', '#b8860b'); gE(c, lx, 156, 7, 2.5, '#fff3a3aa'); }
+}
+/* ---------- the pet cat ---------- */
+function drawCatGfx(c, x, y, state, fc, ph, t, purr) {
+  c.save(); c.translate(x, y); c.scale(fc < 0 ? -1 : 1, 1);
+  const OR = '#f0a04b', ST = '#c9772a', WH = '#fff6ea', PK = '#ff8fab', DK = '#3b2a2a';
+  const tail = (bx, by, amp, sp) => { c.strokeStyle = OR; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(bx, by); c.bezierCurveTo(bx - 8, by - 4, bx - 12, by - 14 + Math.sin(t * sp) * amp, bx - 7, by - 19 + Math.sin(t * sp + 1) * amp); c.stroke(); c.strokeStyle = ST; c.lineWidth = 1; c.beginPath(); c.moveTo(bx - 9, by - 8); c.lineTo(bx - 11.5, by - 9); c.moveTo(bx - 10.5, by - 12); c.lineTo(bx - 13, by - 12.5); c.stroke(); };
+  const head = (hx, hy, eyes) => {
+    gP(c, [[hx - 6, hy - 3], [hx - 4.4, hy - 10], [hx - 0.6, hy - 5]], OR, '#0002'); gP(c, [[hx + 0.6, hy - 5], [hx + 4.4, hy - 10], [hx + 6, hy - 3]], OR, '#0002');
+    gP(c, [[hx - 4.8, hy - 4], [hx - 4, hy - 8], [hx - 1.6, hy - 5]], PK); gP(c, [[hx + 1.6, hy - 5], [hx + 4, hy - 8], [hx + 4.8, hy - 4]], PK);
+    gE(c, hx, hy, 7, 5.8, OR, '#0002'); gE(c, hx, hy + 2.4, 3.6, 2.6, WH); gR(c, hx - 0.8, hy - 5, 1.6, 3, ST); gR(c, hx - 4, hy - 4.6, 1.2, 2.2, ST); gR(c, hx + 2.8, hy - 4.6, 1.2, 2.2, ST);
+    if (eyes) { gC(c, hx - 2.6, hy - 0.6, 1.1, DK); gC(c, hx + 2.6, hy - 0.6, 1.1, DK); gC(c, hx - 2.2, hy - 1, 0.4, '#fff'); gC(c, hx + 3, hy - 1, 0.4, '#fff'); }
+    else { gL(c, hx - 3.8, hy - 0.4, hx - 1.4, hy - 0.4, DK, 0.9); gL(c, hx + 1.4, hy - 0.4, hx + 3.8, hy - 0.4, DK, 0.9); }
+    gP(c, [[hx - 1, hy + 1], [hx + 1, hy + 1], [hx, hy + 2.2]], PK); gL(c, hx - 5, hy + 1.6, hx - 9, hy + 0.6, '#fff', 0.6); gL(c, hx + 5, hy + 1.6, hx + 9, hy + 0.6, '#fff', 0.6);
+    gR(c, hx - 4, hy + 4.4, 8, 1.8, '#e03131'); gC(c, hx, hy + 6.8, 1.3, '#ffd43b', '#b8860b');                               // collar + bell
+  };
+  gE(c, 0, 1, state === 'sleep' ? 13 : 11, 3.4, '#00000026');
+  if (state === 'walk') {                                                         // trotting in profile
+    const s1 = Math.sin(ph * 1.6), s2 = Math.sin(ph * 1.6 + Math.PI);
+    [[-8, s2, 0.7], [-6, s1, 0.7], [7, s1, 1], [9, s2, 1]].forEach(([lx, sw, sc]) => { const lift = Math.max(0, Math.cos(ph * 1.6 + (sw === s1 ? 0 : Math.PI))) * 2.2; gL(c, lx, -7, lx + sw * 3.6, -1 - lift, sc < 1 ? ST : OR, 2.4); gE(c, lx + sw * 3.6 + 0.8, -0.6 - lift, 2.2, 1.2, WH); });
+    tail(-12, -11, 3, 5); gE(c, 0, -10 + Math.abs(Math.sin(ph * 1.6)) * -0.6, 13, 6.4, OR, '#0002'); gE(c, -2, -12, 8, 2, ST + 'aa'); gE(c, 5, -8, 6, 3.4, WH);
+    head(13, -13, true);
+  } else if (state === 'sleep') {                                                 // curled up
+    gE(c, 0, -5, 12.5, 6.4, OR, '#0002'); gE(c, -2, -8, 8, 2, ST + 'aa'); gE(c, -5, -4, 5, 2.4, ST + '99');
+    c.strokeStyle = OR; c.lineWidth = 3.4; c.lineCap = 'round'; c.beginPath(); c.arc(0, -4, 11, 0.2, Math.PI * 0.9); c.stroke();
+    head(7, -5, false); const b = Math.sin(t * 1.6) * 0.5; gE(c, 0, -10 + b, 10, 1.4, '#ffffff22');
+    c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 2); gT(c, 'z', 15 + Math.sin(t) * 2, -17 - ((t * 6) % 5), 8, '#6b4a5a'); gT(c, 'Z', 20, -24 - ((t * 5) % 6), 10, '#6b4a5a'); c.globalAlpha = 1;
+  } else {                                                                        // sitting (and grooming)
+    const gr = state === 'groom', hb = Math.sin(t * 1.5) * 0.4;
+    tail(-5, -3, 2.4, 2.4); gE(c, 0, -9 + hb, 7.6, 9.4, OR, '#0002'); gE(c, 1.6, -7, 4, 6.4, WH); gR(c, -6, -13, 2, 5, ST); gR(c, -6.4, -7, 2, 4, ST);
+    gE(c, 3, -1.4, 2.6, 1.6, WH); gE(c, 8, -1.4, 2.6, 1.6, WH); gL(c, 3.4, -9, 3.6, -2, WH, 3.6); gL(c, 7.6, -9, 7.8, -2, WH, 3.6);
+    if (gr) { const lick = Math.sin(t * 9) * 1.6; gL(c, 9, -10, 11 + lick, -15, OR, 3); gC(c, 11 + lick, -16, 2, WH); }
+    head(5.6, -20 + hb, !gr || Math.sin(t * 1.3) > 0.9);
+    if (purr) { c.globalAlpha = 0.7; gT(c, '♥', 14 + Math.sin(t * 5) * 2, -30 - ((t * 14) % 10), 9, '#ff4d6d'); c.globalAlpha = 1; }
+  }
+  c.restore();
+}
+/* what you see through the shop windows: sky by time of day, sun/moon, skyline, a passing car */
+function drawWindowView(c, x, y, w, h, tm) {
+  const hr = typeof hourNow === 'function' ? hourNow() : 12;
+  let top, bot, dark = false;
+  if (hr < 5 || hr >= 21.5) { top = '#0b1445'; bot = '#26367a'; dark = true; } else if (hr < 7) { top = '#ff9a8b'; bot = '#ffd6a5'; } else if (hr < 17) { top = '#7fc4ff'; bot = '#d9f1ff'; }
+  else if (hr < 19.5) { top = '#ff9a5a'; bot = '#ffe0b0'; } else { top = '#2f3a82'; bot = '#e08a6b'; dark = true; }
+  const g = c.createLinearGradient ? c.createLinearGradient(0, y, 0, y + h) : null;
+  if (g && g.addColorStop) { g.addColorStop(0, top); g.addColorStop(1, bot); c.fillStyle = g; c.fillRect(x, y, w, h); } else gR(c, x, y, w, h, bot);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  if (dark) { for (let i = 0; i < 7; i++) { const sx = x + ((i * 53) % w), sy = y + 3 + ((i * 29) % 12); c.globalAlpha = 0.5 + 0.5 * Math.sin(tm * 2 + i); gR(c, sx, sy, 1.2, 1.2, '#fff'); } c.globalAlpha = 1; }
+  const t01 = Math.max(0, Math.min(1, ((hr + 24 - 6) % 24) / 15.5));                                 // sun rises 06:00, moon from the evening
+  if (hr >= 6 && hr < 19.5) { const sx = x + 6 + (w - 12) * t01 / 0.84, sy = y + 15 - Math.sin(Math.min(1, t01 / 0.84) * Math.PI) * 10; gC(c, sx, sy, 3.6, '#ffe066'); gC(c, sx, sy, 5.4, '#ffe06655'); }
+  else { gC(c, x + w - 13, y + 8, 3.4, '#fff7c9'); gC(c, x + w - 14.4, y + 7.2, 3, top); }
+  if (!dark) { [[0, 7, 9], [1, 13, 7]].forEach(([i, cy, cw]) => { const cx = x + ((tm * (3 + i * 2) + i * 26) % (w + 24)) - 12; gE(c, cx, y + cy, cw, 2.4, '#ffffffcc'); gE(c, cx + 4, y + cy - 1.4, cw * 0.6, 2, '#ffffffcc'); }); }
+  const bc = dark ? '#1a2250' : '#8d9bc4', B = [[0, 11, 8], [8, 16, 7], [15, 9, 8], [23, 19, 6], [29, 13, 9], [38, 17, 7], [45, 10, 8]];
+  B.forEach(([bx, bh, bw], i) => { gR(c, x + bx, y + h - 4 - bh, bw, bh + 1, bc); if (dark) for (let j = 0; j < 3; j++) if ((i + j) % 2) gR(c, x + bx + 2 + (j % 2) * 3, y + h - 4 - bh + 3 + j * 4, 1.6, 1.8, '#ffe58a'); });
+  gR(c, x, y + h - 4, w, 4, dark ? '#2a2f55' : '#8c8f9a'); gR(c, x, y + h - 2.4, w, 0.8, '#ffffff66');
+  const carX = x + ((tm * 9 + (x > 300 ? 20 : 0)) % (w + 24)) - 12; gR(c, carX, y + h - 4.6, 8, 2.6, '#e8567a'); gR(c, carX + 2, y + h - 6.2, 4.4, 2, '#e8567a'); gC(c, carX + 1.8, y + h - 2.2, 0.9, '#222'); gC(c, carX + 6.2, y + h - 2.2, 0.9, '#222'); if (dark) gC(c, carX + 8.4, y + h - 3.8, 1.2, '#fff3a3');
+  c.restore();
 }
 function gBunting(c, x1, x2, y, sag, tm, off) {
   const n = Math.max(3, Math.round((x2 - x1) / 12)), cols = ['#ff6b9d', '#ffd43b', '#74c0fc', '#69db7c', '#da77f2'];

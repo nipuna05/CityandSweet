@@ -161,7 +161,7 @@ function load() {
 function save() { S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
 
 /* runtime-only state */
-const R = { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
+const R = { peds: [], pedT: 4, cat: { x: 34, y: 382, state: 'sleep', t: 6, ph: 0, fc: 1, petCd: 0, purr: 0, name: 'Mochi', after: 'sit' }, custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], spawnT: 3, carT: 8, payT: 60, binT: 0,
             cands: [], unpaid: 0, jid: 1, gid: 1, tables: [], dirty: [], pt: [], ui: { tab: 'shop', plot: null }, passiveAcc: 0,
             player: { x: 300, y: 150, tx: null, ty: null, carry: null, trash: 0, face: '🙋' } };
 const QX = 30, QY = 325;
@@ -183,6 +183,7 @@ function newShop() {
 }
 function resetRuntime() {
   S.staff.forEach(s => { if (s.run) s.run = null; });
+  Object.assign(R.cat, { x: 34, y: 382, state: 'sleep', t: 6, v: 0 }); R.peds = [];
   Object.assign(R, { custs: [], cars: [], jobs: [], ready: [], fx: [], seats: [], tables: [], dirty: [], pt: [], spawnT: 3, carT: 8, truck: null, truckCd: 0, unpaid: 0, jid: 1, gid: 1, binT: 0 });
   Object.assign(R.player, { x: 300, y: 150, tx: null, ty: null, carry: null, trash: 0 });
   rebuildSeats(); genCands();
@@ -228,6 +229,38 @@ const tod = it => (TOD[it.id] || [1, 1, 1])[periodNow()];
 function pickItem(list) {                                   // weighted by what suits the time of day
   list = list || unlockedItems(); const tot = list.reduce((a, i) => a + tod(i), 0); let r = Math.random() * tot;
   for (const i of list) { r -= tod(i); if (r <= 0) return i; } return list[list.length - 1];
+}
+/* ---------- street life: passers-by on the footpath, and Mochi the shop cat ---------- */
+function updatePeds(dt) {
+  const h = hourNow(); R.pedT -= dt;
+  if (R.pedT <= 0) {
+    R.pedT = rnd(8, 18);
+    if (R.peds.length < 3 && h >= 7 && h < 21.5) {
+      const dir = Math.random() < 0.5 ? 1 : -1, r = Math.random(), kind = r < 0.15 ? 'jog' : r < 0.32 ? 'balloon' : r < 0.45 ? 'pair' : 'walk', y = 437 + Math.floor(rnd(0, 2)) * 6;
+      const mk = (off) => ({ x: (dir > 0 ? -20 : 676) - dir * off, y, dir, kind, spd: kind === 'jog' ? rnd(62, 78) : rnd(24, 38), look: randomLook() });
+      R.peds.push(mk(0)); if (kind === 'pair') R.peds.push(Object.assign(mk(20), { y: y + 1, kind: 'walk' }));
+    }
+  }
+  R.peds.forEach(p => { p.x += p.dir * p.spd * dt; }); R.peds = R.peds.filter(p => p.x > -50 && p.x < 710);
+}
+function updateCat(dt) {
+  const c = R.cat; c.t -= dt; c.petCd = Math.max(0, c.petCd - dt); c.purr = Math.max(0, c.purr - dt);
+  if (c.state === 'walk') {
+    if (moveToward(c, c.tx, c.ty, 40, dt)) { c.state = c.after; c.t = c.after === 'sleep' ? rnd(14, 30) : rnd(5, 10); c.v = 0; }
+  } else if (c.t <= 0) {
+    const r = Math.random();
+    if (c.state === 'sit' && r < 0.3) { c.state = 'groom'; c.t = rnd(3, 5); }
+    else {
+      const bed = Math.random() < 0.4, a = pick(AISLES);
+      c.tx = bed ? 34 : a[0] + rnd(-14, 14); c.ty = bed ? 382 : a[1] + rnd(-6, 6); c.after = bed ? 'sleep' : 'sit'; c.state = 'walk';
+    }
+  }
+}
+function petCat() {
+  const c = R.cat; c.purr = 3;
+  if (c.state === 'sleep' || c.state === 'walk') { c.state = 'sit'; c.t = 4; c.v = 0; }
+  if (c.petCd > 0) { float(c.x, c.y - 36, '😺 purr…', '#d6336c'); return; }
+  c.petCd = 15; gain(2, c.x, c.y - 24); burst('heart', c.x, c.y - 24, 4); snd('pop'); float(c.x, c.y - 44, `😻 ${c.name} loves you!`, '#d6336c');
 }
 function updateClock(dt) {                                  // the clock only runs while the shop is open
   if (!S.open) return;
@@ -794,7 +827,7 @@ function separatePeople(dt) {
 
 /* ---------------------------  MAIN UPDATE  --------------------------- */
 function update(dt) {
-  updateClock(dt);
+  updateClock(dt); updatePeds(dt); updateCat(dt);
   R.spawnT -= dt;
   if (R.spawnT <= 0 && !isOpen()) R.spawnT = 2;
   if (R.spawnT <= 0) {
@@ -936,6 +969,12 @@ function draw() {
   // --- everything that stands up is depth-sorted by its y
   const Dr = [];
   R.tables.forEach(t => Dr.push({ y: t.ty + 12, f: () => drawTableTopGfx(ctx, t, tm) }));
+  R.peds.forEach(p => Dr.push({ y: p.y, f: () => {
+    gTrack(p); const pk = { moving: true, side: p.sd, ph: p.ph, face: p.fc || p.dir, back: false, t: tm, mood: 'happy', k: 0.95 };
+    drawPerson(ctx, p.look, p.x, p.y, pk);
+    if (p.kind === 'balloon') { const bx = p.x + p.dir * 9, by = p.y - 62 + Math.sin(tm * 2 + p.x) * 2; ctx.strokeStyle = '#555'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(p.x + p.dir * 8, p.y - 14); ctx.lineTo(bx, by + 8); ctx.stroke(); ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.ellipse(bx, by, 6, 7.4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffffff77'; ctx.beginPath(); ctx.ellipse(bx - 2, by - 2.6, 1.6, 2.4, 0, 0, TAU); ctx.fill(); }
+  } }));
+  { const cat = R.cat; Dr.push({ y: cat.y + 1, f: () => { gTrack(cat); drawCatGfx(ctx, cat.x, cat.y, cat.state, cat.fc || 1, cat.ph, tm, cat.purr > 0); if (cat.purr > 0) txt(cat.name, cat.x, cat.y + 12, 8.5, '#d6336c'); } }); }
   R.dirty.forEach(d => Dr.push({ y: d.seat.ty + 12.5, f: () => drawDirtyGfx(ctx, d.x, d.y, d.n, tm) }));
   R.custs.forEach(c => {
     if (c.state === 'eating' && c.seat) { const st = c.seat; Dr.push({ y: st.ty + 12.4, f: () => drawItem(c.item, c.x + (st.tx - c.x) * 0.55, c.y + (st.ty + 12 - c.y) * 0.55 - 3, 13) }); }
@@ -1064,6 +1103,7 @@ function drawSkyTint() {
 cv.addEventListener('click', e => {
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
   if (S.bin.owned && Math.hypot(x - BOOTH.x, y - BOOTH.y) < 44) { callTruck(false); return; }
+  if (Math.hypot(x - R.cat.x, y - (R.cat.y - 8)) < 24) { petCat(); return; }
   let tx = x, ty = y;
   const c = R.custs.find(c => (c.state === 'needOrder' || c.state === 'waiting') && Math.hypot(c.x - x, c.y - 20 - y) < 36);
   if (c) { tx = c.x; ty = c.y + 22; }
