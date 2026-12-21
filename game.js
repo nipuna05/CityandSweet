@@ -1161,15 +1161,18 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; }
 
 /* ---------------------------  ACTIONS  --------------------------- */
 function spend(c) { if (S.money < c) { toast('Not enough money 💸', 'bad'); return false; } S.money -= c; return true; }
-function genCands() {
-  R.cands = [];
-  for (let n = 0; n < 3; n++) R.cands.push((() => {
-    const role = pick(['waiter', 'waiter', 'chef', 'cashier', 'packer'].filter(r => roleOpen(r) && !roleFull(r)));
-    const trait = pick(['fast', 'friendly', 'efficient', 'none', 'none']);
-    const g = Math.random() < 0.5 ? 'f' : 'm';
-    return { role, trait, g, name: freshName(g), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
-  })());
+const CAND_ROLES = ['waiter', 'chef', 'cashier', 'packer'];
+function mkCand(role) {
+  const trait = pick(['fast', 'friendly', 'efficient', 'none', 'none']), g = Math.random() < 0.5 ? 'f' : 'm';
+  return { role, trait, g, name: freshName(g), cost: Math.round(ROLES[role].hire * (trait === 'none' ? 1 : 1.15)) };
 }
+/* one candidate for every role you can still hire (limit not reached, unlocked) – so a waiter is always on offer while there is room */
+function ensureCands() {
+  R.cands = (R.cands || []).filter(c => roleOpen(c.role) && !roleFull(c.role));
+  CAND_ROLES.forEach(r => { if (roleOpen(r) && !roleFull(r) && !R.cands.some(c => c.role === r)) R.cands.push(mkCand(r)); });
+  R.cands.sort((a, b) => CAND_ROLES.indexOf(a.role) - CAND_ROLES.indexOf(b.role));
+}
+function genCands() { R.cands = []; ensureCands(); }
 const A = {
   tab: k => { R.ui.tab = k; R.ui.plot = null; R.ui.fire = false; },
   upMach: k => { const l = S.mach[k]; if (l >= 9) return; if (spend(machUpCost(k, l))) { S.mach[k]++; toast(`${MACH[k].name} upgraded to L${S.mach[k]}`, 'good'); } },
@@ -1183,7 +1186,7 @@ const A = {
     if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad');
     if (spend(ROLES.cleaner.hire)) { const g = Math.random() < 0.5 ? 'f' : 'm'; const nm = freshName(g); S.staff.push({ id: S.nextId++, role: 'cleaner', name: nm, g, lvl: 1, trait: 'none', served: 0 }); toast(`🧹 ${nm} hired as Cleaner – waiters will now only take orders & serve food`, 'good'); }
   },
-  hire: i => { const c = R.cands[i]; if (!c) return; if (!roleOpen(c.role) || roleFull(c.role)) { genCands(); return toast(roleFull(c.role) ? `${ROLES[c.role].name} limit reached (${roleLimit(c.role)}) – upgrade the shop to allow one more` : 'That role is not unlocked yet', 'bad'); } if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); if (!R.cands.length) genCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
+  hire: i => { const c = R.cands[i]; if (!c) return; if (!roleOpen(c.role) || roleFull(c.role)) { genCands(); return toast(roleFull(c.role) ? `${ROLES[c.role].name} limit reached (${roleLimit(c.role)}) – upgrade the shop to allow one more` : 'That role is not unlocked yet', 'bad'); } if (S.staff.length >= tier().staff) return toast('Staff limit reached – upgrade the shop', 'bad'); if (spend(c.cost)) { S.staff.push({ id: S.nextId++, role: c.role, name: c.name, g: c.g, lvl: 1, trait: c.trait, served: 0 }); R.cands.splice(i, 1); ensureCands(); toast(`${c.name} hired as ${roleName(c)}`, 'good'); } },
   upTray: id => { const s = S.staff.find(x => x.id == id); if (s && (s.tray || 0) < 3 && spend(trayCost(s))) { s.tray = (s.tray || 0) + 1; toast(`🍽️ ${s.name} can now carry ${trayCap(s)} orders per trip`, 'good'); } },
   upStaff: id => { const s = S.staff.find(x => x.id == id); if (s && s.lvl < 8 && spend(upCost(s))) { s.lvl++; toast(`${s.name} is now level ${s.lvl}`, 'good'); } },
   fireMode: () => { R.ui.fire = !R.ui.fire; },
@@ -1292,6 +1295,7 @@ function pShop() {
   return h + '</div>';
 }
 function pStaff() {
+  ensureCands();
   const wt = wageTotal();
   let h = `<h3>👥 Team (${S.staff.length}/${tier().staff})</h3><small>Payday in ${Math.ceil(R.payT)}s · total wages <b>${$$(wt)}</b> (pace ${Math.round(S.pace * 100)}% → wages ×${(S.pace * S.pace).toFixed(2)})</small>`;
   h += `<div class="card"><div class="ic">📏</div><div class="tx"><b>Team limits for a ${tier().name}</b><div class="row">${['waiter', 'chef', 'cashier', 'packer', 'cleaner'].filter(r => roleOpen(r)).map(r => `<span class="pill" style="${roleFull(r) ? 'background:#ffe3e3;color:#c92a2a' : ''}">${ROLES[r].e} ${ROLES[r].name} ${roleCount(r)}/${roleLimit(r)}</span>`).join(' ')}</div><small>Each shop upgrade allows <b>one more of every role</b> (and a bigger team). Need more chefs, packers or cleaners? Upgrade the shop.</small></div></div>`;
