@@ -10,21 +10,23 @@ const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).to
 
 /* ---------------------------  DATA  --------------------------- */
 const ITEMS = [
-  { id: 'orange', name: 'Orange Juice',   e: '🍊', m: 'juicer', cat: 'juice', lvl: 1,  price: 8,  time: 4,  xp: 2 },
-  { id: 'apple',  name: 'Apple Juice',    e: '🍎', m: 'juicer', cat: 'juice', lvl: 1,  price: 10, time: 5,  xp: 3 },
-  { id: 'vanilla',name: 'Vanilla Cupcake',e: '🧁', m: 'oven',   cat: 'cake',  lvl: 2,  price: 15, time: 7,  xp: 4 },
-  { id: 'mango',  name: 'Mango Smoothie', e: '🥭', m: 'juicer', cat: 'juice', lvl: 3,  price: 18, time: 6,  xp: 5 },
-  { id: 'choco',  name: 'Chocolate Cake', e: '🍫', m: 'oven',   cat: 'cake',  lvl: 4,  price: 26, time: 9,  xp: 7 },
-  { id: 'mixed',  name: 'Tropical Mix',   e: '🍹', m: 'juicer', cat: 'juice', lvl: 5,  price: 30, time: 8,  xp: 8 },
-  { id: 'berry',  name: 'Berry Cake',     e: '🍰', m: 'oven',   cat: 'cake',  lvl: 6,  price: 40, time: 11, xp: 11 },
-  { id: 'donut',  name: 'Sugar Donut',    e: '🍩', m: 'candy',  cat: 'sweet', lvl: 8,  price: 30, time: 6,  xp: 9 },
-  { id: 'candy',  name: 'Rainbow Candy',  e: '🍬', m: 'candy',  cat: 'sweet', lvl: 9,  price: 38, time: 7,  xp: 11 },
-  { id: 'icecream',name:'Ice Cream',      e: '🍨', m: 'candy',  cat: 'sweet', lvl: 11, price: 55, time: 9,  xp: 15 },
+  { id: 'orange', name: 'Fresh Orange Juice',   e: '🥤', m: 'juicer', cat: 'juice', lvl: 1,  price: 8,  time: 4,  xp: 2 },
+  { id: 'apple',  name: 'Apple Juice',          e: '🧃', m: 'juicer', cat: 'juice', lvl: 1,  price: 10, time: 5,  xp: 3 },
+  { id: 'vanilla',name: 'Vanilla Cupcake',      e: '🧁', m: 'oven',   cat: 'cake',  lvl: 2,  price: 15, time: 7,  xp: 4 },
+  { id: 'salad',  name: 'Fruit Salad',          e: '🥗', m: 'juicer', cat: 'juice', lvl: 3,  price: 18, time: 6,  xp: 5 },
+  { id: 'choco',  name: 'Chocolate Cake',       e: '🍫', m: 'oven',   cat: 'cake',  lvl: 4,  price: 26, time: 9,  xp: 7 },
+  { id: 'mixed',  name: 'Tropical Fruit Juice', e: '🍹', m: 'juicer', cat: 'juice', lvl: 5,  price: 30, time: 8,  xp: 8 },
+  { id: 'berry',  name: 'Berry Cake',           e: '🍰', m: 'oven',   cat: 'cake',  lvl: 6,  price: 40, time: 11, xp: 11 },
+  { id: 'saladic',name: 'Fruit Salad + Ice Cream', e: '🥣', m: 'juicer', cat: 'juice', lvl: 7, price: 46, time: 10, xp: 13 },
+  { id: 'donut',  name: 'Sugar Donut',          e: '🍩', m: 'candy',  cat: 'sweet', lvl: 8,  price: 30, time: 6,  xp: 9 },
+  { id: 'candy',  name: 'Rainbow Candy',        e: '🍬', m: 'candy',  cat: 'sweet', lvl: 9,  price: 38, time: 7,  xp: 11 },
+  { id: 'sundae', name: 'Ice Cream Sundae',     e: '🍨', m: 'candy',  cat: 'sweet', lvl: 11, price: 55, time: 9,  xp: 15 },
+  { id: 'split',  name: 'Banana Split',         e: '🍧', m: 'candy',  cat: 'sweet', lvl: 13, price: 72, time: 11, xp: 20 },
 ];
 const MACH = {
-  juicer: { name: 'Juicer',      e: '🧃', unlock: 1, cost: 0,   x: 70 },
+  juicer: { name: 'Juice & Fruit Bar', e: '🧃', unlock: 1, cost: 0,   x: 70 },
   oven:   { name: 'Oven',        e: '♨️', unlock: 2, cost: 150, x: 190 },
-  candy:  { name: 'Sweet Maker', e: '🍭', unlock: 8, cost: 900, x: 310 },
+  candy:  { name: 'Dessert Maker', e: '🍨', unlock: 8, cost: 900, x: 310 },
 };
 const TIERS = [
   { name: 'Tiny Stall',   cost: 0,     lvl: 1,  tables: 4,  price: 1.00, rate: 1.0,  pat: 1.0,  staff: 3,  wall: '#ffd8e4', sign: '🎪' },
