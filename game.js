@@ -530,6 +530,12 @@ window.addEventListener('keydown', e => {
   if (k.startsWith('arrow')) e.preventDefault();
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+document.querySelectorAll('#dpad button').forEach(b => {
+  const k = b.dataset.k, set = v => ev => { ev.preventDefault(); keys[k] = v; b.classList.toggle('on', v); R.player.tx = null; };
+  b.addEventListener('pointerdown', set(true)); b.addEventListener('pointerup', set(false));
+  b.addEventListener('pointercancel', set(false)); b.addEventListener('pointerleave', set(false));
+  b.addEventListener('contextmenu', ev => ev.preventDefault());
+});
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 /* ---------------------------  ACTIONS  --------------------------- */

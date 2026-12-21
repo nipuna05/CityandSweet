@@ -50,3 +50,9 @@ h3:first-child{margin-top:0}
 .toast.good{background:#2b8a3e}.toast.bad{background:#c92a2a}.toast.lv{background:#d6336c;font-weight:700}
 @keyframes in{from{transform:translateY(12px);opacity:0}}
 @media(max-width:900px){main{flex-direction:column}#panel{max-width:none;min-height:420px}.grid{grid-template-columns:repeat(4,1fr)}}
+
+#cvwrap{position:relative}
+#dpad{display:none;position:absolute;left:10px;bottom:10px;grid-template-columns:58px 58px 58px;grid-template-areas:". u ." "l . r" ". d .";grid-template-rows:58px 58px 58px;gap:4px;user-select:none;-webkit-user-select:none;touch-action:none}
+#dpad button{width:58px;height:58px;border:0;border-radius:16px;background:#ffffffcc;color:#d6336c;font-size:24px;font-weight:700;box-shadow:0 2px 6px #0004;touch-action:none;-webkit-tap-highlight-color:transparent}
+#dpad button:active,#dpad button.on{background:#ff6b9d;color:#fff}
+@media (pointer:coarse),(max-width:900px){#dpad{display:grid}#hint{display:none}}

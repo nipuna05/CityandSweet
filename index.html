@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>City &amp; Sweet – Cake &amp; Juice Bar Tycoon</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -23,7 +23,15 @@
 </header>
 <main>
   <section id="stage">
-    <canvas id="cv" width="800" height="500"></canvas>
+    <div id="cvwrap">
+      <canvas id="cv" width="800" height="500"></canvas>
+      <div id="dpad">
+        <button data-k="arrowup" style="grid-area:u" aria-label="Up">▲</button>
+        <button data-k="arrowleft" style="grid-area:l" aria-label="Left">◀</button>
+        <button data-k="arrowright" style="grid-area:r" aria-label="Right">▶</button>
+        <button data-k="arrowdown" style="grid-area:d" aria-label="Down">▼</button>
+      </div>
+    </div>
     <div id="goal" style="font-weight:700;color:#d6336c;padding:6px 10px;background:#fff;border-radius:10px"></div>
     <div id="hint">You are the 🙋: move with WASD / arrow keys or tap the floor. Walk up to a 🔔 customer to take the order, grab the finished item from the pick-up counter, then walk it to the customer. Waiters work automatically.</div>
   </section>
